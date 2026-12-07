@@ -50,22 +50,22 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
 
     const shadowClasses = {
       none: '',
-      sm: 'shadow-sm',
-      md: 'shadow-md',
-      lg: 'shadow-lg',
-      xl: 'shadow-xl',
+      sm: '',
+      md: 'shadow-lift',
+      lg: 'shadow-lift',
+      xl: 'shadow-lift',
     };
 
     return (
       <div
         ref={ref}
         className={clsx(
-          'rounded-lg bg-white dark:bg-secondary-900',
+          'rounded-2xl bg-ink-900',
           paddingClasses[padding],
           shadowClasses[shadow],
           {
-            'ring-1 ring-secondary-200 dark:ring-secondary-700': border,
-            'transition-shadow duration-200 hover:shadow-md': hover,
+            'ring-1 ring-white/[0.07]': border,
+            'transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:ring-white/20': hover,
           },
           className
         )}
@@ -85,7 +85,7 @@ const CardHeader = React.forwardRef<HTMLDivElement, CardHeaderProps>(
         className={clsx(
           'card-header',
           {
-            'border-b border-secondary-200 dark:border-secondary-700 pb-4 mb-4': border,
+            'border-b border-white/[0.07] pb-4 mb-4': border,
           },
           className
         )}
@@ -118,7 +118,7 @@ const CardFooter = React.forwardRef<HTMLDivElement, CardFooterProps>(
         ref={ref}
         className={clsx(
           {
-            'border-t border-secondary-200 dark:border-secondary-700 pt-4 mt-4': border,
+            'border-t border-white/[0.07] pt-4 mt-4': border,
           },
           className
         )}

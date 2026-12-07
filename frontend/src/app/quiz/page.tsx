@@ -1,11 +1,14 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { QuizSetup } from '@/components/quiz/QuizSetup';
 import { QuizGameplay } from '@/components/quiz/QuizGameplay';
 import { QuizResults } from '@/components/quiz/QuizResults';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import toast from 'react-hot-toast';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Backdrop } from '@/components/fx';
 import { 
   useQuizStore, 
   useQuizGamePhase, 
@@ -15,7 +18,7 @@ import {
   useQuizError 
 } from '@/stores/quizStore';
 
-export default function QuizPage() {
+function QuizPageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   
@@ -23,7 +26,7 @@ export default function QuizPage() {
   const session = useQuizSession();
   const isLoading = useQuizLoading();
   const error = useQuizError();
-  const { loadSession, setGamePhase, resetQuizState } = useQuizActions();
+  const { loadSession, resumeSession, setGamePhase, resetQuizState } = useQuizActions();
 
   const sessionId = searchParams?.get('session');
   const action = searchParams?.get('action'); // 'new', 'continue', 'results'
@@ -90,7 +93,17 @@ export default function QuizPage() {
   };
 
   // Handle quiz resume
-  const handleQuizResume = () => {
+  const handleQuizResume = async () => {
+    // The overlay button must resume the server session too, otherwise it stays PAUSED
+    const current = useQuizStore.getState().session;
+    if (current?.status === 'PAUSED') {
+      try {
+        await resumeSession(current.id);
+      } catch {
+        toast.error('Could not resume. Try again.');
+        return;
+      }
+    }
     setGamePhase('playing');
   };
 
@@ -124,9 +137,10 @@ export default function QuizPage() {
   // Loading state
   if (isLoading && !session) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
+      <div className="relative flex min-h-screen flex-col items-center justify-center gap-4">
+        <Backdrop />
         <LoadingSpinner size="lg" />
-        <span className="ml-2">Loading quiz...</span>
+        <div className="eyebrow animate-pulse">Loading quiz</div>
       </div>
     );
   }
@@ -134,20 +148,17 @@ export default function QuizPage() {
   // Error state
   if (error && gamePhase !== 'setup') {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen">
-        <div className="text-red-600 text-lg mb-4">Error: {error}</div>
-        <div className="space-x-4">
-          <button
-            onClick={() => window.location.reload()}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-          >
+      <div className="relative flex min-h-screen flex-col items-center justify-center gap-6 px-6 text-center">
+        <Backdrop />
+        <div className="eyebrow text-error-400">Something broke</div>
+        <h1 className="display max-w-xl text-4xl sm:text-5xl">We lost the thread.</h1>
+        <p role="alert" className="max-w-md text-ink-300">{error}</p>
+        <div className="flex gap-3">
+          <button onClick={() => window.location.reload()} className="btn-primary px-5 py-2.5">
             Retry
           </button>
-          <button
-            onClick={handleNewQuiz}
-            className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700"
-          >
-            New Quiz
+          <button onClick={handleNewQuiz} className="btn-secondary px-5 py-2.5">
+            New quiz
           </button>
         </div>
       </div>
@@ -156,40 +167,49 @@ export default function QuizPage() {
 
   // Render appropriate component based on game phase
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+    <div className="min-h-screen bg-ink-950">
       {gamePhase === 'setup' && (
         <QuizSetup onSessionCreated={handleSessionCreated} />
       )}
-      
+
       {(gamePhase === 'playing' || gamePhase === 'paused') && session && (
         <div className="relative">
-          {gamePhase === 'paused' && (
-            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-              <div className="bg-white dark:bg-gray-800 rounded-lg p-8 max-w-md mx-4">
-                <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">
-                  Quiz Paused
-                </h2>
-                <p className="text-gray-600 dark:text-gray-300 mb-6">
-                  Your progress has been saved. You can resume the quiz anytime.
-                </p>
-                <div className="flex space-x-4">
-                  <button
-                    onClick={handleQuizResume}
-                    className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-                  >
-                    Resume Quiz
-                  </button>
-                  <button
-                    onClick={handleNewQuiz}
-                    className="flex-1 px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700"
-                  >
-                    Exit Quiz
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-          
+          <AnimatePresence>
+            {gamePhase === 'paused' && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/80 px-4 backdrop-blur-2xl"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="paused-title"
+              >
+                <motion.div
+                  initial={{ opacity: 0, y: 30, scale: 0.94 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 20, scale: 0.96 }}
+                  transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+                  className="w-full max-w-md rounded-3xl bg-ink-900 p-8 text-center shadow-lift ring-1 ring-white/10"
+                >
+                  <div className="eyebrow mb-3 text-warning-400">Clock stopped</div>
+                  <h2 id="paused-title" className="display text-6xl">Paused.</h2>
+                  <p className="mx-auto mt-4 max-w-xs text-ink-300">
+                    Your progress is saved. Take a breather and pick up where you left off.
+                  </p>
+                  <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                    <button onClick={handleQuizResume} className="btn-primary flex-1 py-3">
+                      Resume quiz
+                    </button>
+                    <button onClick={handleNewQuiz} className="btn-secondary flex-1 py-3">
+                      Exit quiz
+                    </button>
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           <QuizGameplay
             sessionId={session.id}
             onQuizComplete={handleQuizComplete}
@@ -198,7 +218,7 @@ export default function QuizPage() {
           />
         </div>
       )}
-      
+
       {(gamePhase === 'results' || gamePhase === 'completed') && session && (
         <QuizResults
           sessionId={session.id}
@@ -209,5 +229,19 @@ export default function QuizPage() {
         />
       )}
     </div>
+  );
+}
+
+export default function QuizPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center">
+          <LoadingSpinner size="lg" />
+        </div>
+      }
+    >
+      <QuizPageContent />
+    </Suspense>
   );
 }

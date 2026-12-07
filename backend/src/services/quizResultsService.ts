@@ -350,11 +350,11 @@ export class QuizResultsService {
 
       // Get category names
       const categories = await prisma.category.findMany({
-        where: { id: { in: Object.keys(categoryProgress).map(Number) } },
+        where: { id: { in: Object.keys(categoryProgress) } },
       });
 
       for (const [categoryIdStr, progress] of Object.entries(categoryProgress)) {
-        const categoryId = parseInt(categoryIdStr);
+        const categoryId = categoryIdStr;
         const category = categories.find(c => c.id === categoryId);
         const prog = progress as any;
         
@@ -430,7 +430,7 @@ export class QuizResultsService {
     answers: QuizAnswer[],
     questions: any[]
   ): Promise<CategoryPerformance[]> {
-    const categoryMap = new Map<number, {
+    const categoryMap = new Map<string, {
       name: string;
       total: number;
       correct: number;

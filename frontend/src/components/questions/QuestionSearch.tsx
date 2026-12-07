@@ -71,7 +71,7 @@ export function QuestionSearch({
     setUserInitiatedChange(true);
   };
 
-  const handleCategoryChange = (categoryId: number, checked: boolean) => {
+  const handleCategoryChange = (categoryId: string, checked: boolean) => {
     setSearchParams(prev => ({
       ...prev,
       categoryIds: checked
@@ -272,7 +272,7 @@ export function QuestionSearch({
                 variant="outline"
                 size="sm"
                 onClick={clearFilters}
-                className="text-red-600 hover:text-red-700 border-red-300 hover:border-red-400"
+                className="text-error-400 hover:text-error-400 border-error-500/30 hover:border-error-500/30"
               >
                 Clear All
               </Button>
@@ -297,7 +297,7 @@ export function QuestionSearch({
                         type="checkbox"
                         checked={(searchParams.categoryIds || []).includes(category.id)}
                         onChange={(e) => handleCategoryChange(category.id, e.target.checked)}
-                        className="rounded border-secondary-300 text-primary-600 focus:ring-primary-500"
+                        className="rounded border-secondary-300 text-volt-400 focus:ring-volt-400/40"
                       />
                       <span className="truncate" title={category.name}>
                         {category.icon} {category.name}
@@ -322,7 +322,7 @@ export function QuestionSearch({
                         type="checkbox"
                         checked={(searchParams.difficultyLevel || []).includes(level.value)}
                         onChange={(e) => handleDifficultyChange(level.value, e.target.checked)}
-                        className="rounded border-secondary-300 text-primary-600 focus:ring-primary-500"
+                        className="rounded border-secondary-300 text-volt-400 focus:ring-volt-400/40"
                       />
                       <span className={`px-2 py-1 rounded-full bg-${level.color}-100 text-${level.color}-800 dark:bg-${level.color}-900/30 dark:text-${level.color}-300`}>
                         {level.label}
@@ -354,13 +354,13 @@ export function QuestionSearch({
                     {searchParams.tags.map((tag) => (
                       <span
                         key={tag}
-                        className="inline-flex items-center px-2 py-1 rounded-full text-xs bg-primary-100 text-primary-800 dark:bg-primary-900/30 dark:text-primary-300"
+                        className="inline-flex items-center px-2 py-1 rounded-full text-xs bg-volt-400/10 text-volt-400 dark:bg-primary-900/30 dark:text-primary-300"
                       >
                         {tag}
                         <button
                           type="button"
                           onClick={() => removeTag(tag)}
-                          className="ml-1 text-primary-600 hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-200"
+                          className="ml-1 text-volt-400 hover:text-volt-400 dark:text-primary-400 dark:hover:text-primary-200"
                         >
                           ×
                         </button>
@@ -376,7 +376,7 @@ export function QuestionSearch({
           {hasActiveFilters() && (
             <div className="text-sm text-secondary-600 dark:text-secondary-400">
               <span>Active filters: </span>
-              {searchParams.search && <span className="font-medium">"{searchParams.search}" </span>}
+              {searchParams.search && <span className="font-medium">&quot;{searchParams.search}&quot; </span>}
               {searchParams.categoryIds && searchParams.categoryIds.length > 0 && (
                 <span className="font-medium">{searchParams.categoryIds.length} categories </span>
               )}

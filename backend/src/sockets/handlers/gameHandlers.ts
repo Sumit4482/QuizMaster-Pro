@@ -129,12 +129,13 @@ export class GameEventHandlers {
           timestamp: new Date().toISOString()
         });
 
-        // Start first question after a brief delay (reduced for better user experience)
+        // First question waits for the on-screen "5, 4, 3, 2, 1" countdown (GameStartingScreen starts it at
+        // game_started); the extra half second covers the delay between the broadcast and this point.
         setTimeout(() => {
           this.gameManager.startNextQuestion(gameState.id).catch(error => {
             logger.error('Failed to start first question', { gameId: gameState.id, error });
           });
-        }, 1500); // 1.5 second countdown for smoother experience
+        }, 5500);
 
       } catch (error) {
         logger.error('Failed to start game', { 
@@ -408,6 +409,8 @@ export class GameEventHandlers {
           throw new GameError('PLAYER_NOT_FOUND', 'Player not in game');
         }
 
+        const questionStatus = this.gameManager.getQuestionStatusForPlayer(game.id, socket.data.user.id);
+
         // Send current game state to player
         const gameStateForPlayer = {
           gameId: game.id,
@@ -422,7 +425,11 @@ export class GameEventHandlers {
             playerAnswers: undefined
           } : undefined,
           masterTimer: game.masterTimer,
-          settings: game.settings
+          settings: game.settings,
+          // Lets a refreshed/reconnected client restore the running question's timer and answer lock
+          serverTime: Date.now(),
+          questionTimeRemainingMs: questionStatus.timeRemainingMs,
+          hasAnswered: questionStatus.hasAnswered
         };
 
         callback?.({

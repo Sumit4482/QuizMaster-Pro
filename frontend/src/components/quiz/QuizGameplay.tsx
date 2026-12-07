@@ -1,28 +1,31 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import toast from 'react-hot-toast';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  PauseIcon,
+  PlayIcon,
+  ForwardIcon,
+  LightBulbIcon,
+  CheckIcon,
+  XMarkIcon,
+  ArrowRightIcon,
+} from '@heroicons/react/24/solid';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { Progress } from '@/components/ui/Progress';
-import { 
-  useQuizSession, 
-  useCurrentQuestion, 
-  useQuizActions, 
+import { Backdrop, CountUp, LogoMark, fireConfetti } from '@/components/fx';
+import {
+  useQuizSession,
+  useCurrentQuestion,
+  useQuizActions,
   useQuizStore,
   useQuizLoading,
-  useQuizError 
+  useQuizError,
 } from '@/stores/quizStore';
 import { useTimer } from '@/hooks/useTimer';
-import {
-  QuizQuestion,
-  DIFFICULTY_NAMES,
-  getDifficultyColor,
-  formatTime,
-  getQuestionTypeIcon,
-  getQuestionTypeLabel,
-} from '@/types/quiz';
+import { getQuestionTypeLabel } from '@/types/quiz';
+import { DifficultyPill, MetaPill, ErrorNote } from './quizUi';
 
 interface QuizGameplayProps {
   sessionId: string;
@@ -30,6 +33,10 @@ interface QuizGameplayProps {
   onPause?: () => void;
   onResume?: () => void;
 }
+
+const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+const norm = (v: unknown) => String(v ?? '').trim().toLowerCase();
 
 export const QuizGameplay: React.FC<QuizGameplayProps> = ({
   sessionId,
@@ -42,6 +49,7 @@ export const QuizGameplay: React.FC<QuizGameplayProps> = ({
   const isLoading = useQuizLoading();
   const error = useQuizError();
   const lastSubmittedAnswer = useQuizStore((state) => state.lastSubmittedAnswer);
+  const userAnswers = useQuizStore((state) => state.userAnswers);
   const {
     loadSession,
     loadCurrentQuestion,
@@ -58,17 +66,20 @@ export const QuizGameplay: React.FC<QuizGameplayProps> = ({
   const [showHint, setShowHint] = useState(false);
   const [isResuming, setIsResuming] = useState(false);
 
+  const tileRefs = useRef<Record<string, HTMLElement | null>>({});
+  const feedbackRef = useRef<HTMLDivElement | null>(null);
+
   // Load session and current question on mount
   useEffect(() => {
     const initializeQuiz = async () => {
       try {
         await loadSession(sessionId);
         const currentSession = useQuizStore.getState().session;
-        
+
         if (currentSession?.status === 'CREATED') {
           await startSession(sessionId);
         }
-        
+
         await loadCurrentQuestion();
       } catch (err) {
         console.error('Failed to initialize quiz:', err);
@@ -82,11 +93,24 @@ export const QuizGameplay: React.FC<QuizGameplayProps> = ({
   const questionTimer = useTimer({
     duration: session?.timePerQuestion || 30,
     onComplete: handleTimeUp,
-    onWarning: (warningType) => {
-      console.log('Timer warning:', warningType);
-      // You can add visual/audio warnings here
+    onWarning: () => {
+      /* visual warning is driven by timeRemaining below */
     },
   });
+
+  // Restart the clock whenever the session returns to IN_PROGRESS (resume button here or the pause overlay)
+  useEffect(() => {
+    if (session?.status === 'IN_PROGRESS') questionTimer.resume();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.status]);
+
+  // New question on screen: clear per-question UI state
+  useEffect(() => {
+    setSelectedAnswer(null);
+    setShowFeedback(false);
+    setHintsUsed(0);
+    setShowHint(false);
+  }, [currentQuestion?.id]);
 
   // Start timer when question loads
   useEffect(() => {
@@ -98,53 +122,56 @@ export const QuizGameplay: React.FC<QuizGameplayProps> = ({
       // Clean up timer when component unmounts or question changes
       questionTimer.stop();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentQuestion?.id, session?.timePerQuestion]);
 
   function handleTimeUp() {
-    if (currentQuestion && !isSubmitting && !isResuming) {
-      handleSubmitAnswer(true); // Submit as skipped
-    }
+    // The timer keeps the onComplete it was started with, i.e. a stale render's closure (showFeedback still true
+    // from the previous question, empty selection...). Always run the latest version instead.
+    timeUpRef.current();
   }
 
-  const handleAnswerSelect = (answer: any) => {
-    if (showFeedback || isSubmitting || isResuming) return;
-    setSelectedAnswer(answer);
+  const locked = showFeedback || isSubmitting || isResuming;
+
+  const getOptions = (): string[] => {
+    if (!currentQuestion?.options) return [];
+    const raw = Array.isArray(currentQuestion.options)
+      ? currentQuestion.options
+      : currentQuestion.options.options || [];
+    return raw.map((o: any) => (typeof o === 'string' ? o : o?.text ?? String(o)));
   };
 
   const handleMultipleChoiceSelect = (optionIndex: number) => {
-    if (showFeedback || isSubmitting || isResuming) return;
-    
+    if (locked) return;
+
     // Get the actual option text instead of just the index
     if (currentQuestion?.options) {
-      const options = Array.isArray(currentQuestion.options) 
-        ? currentQuestion.options 
-        : currentQuestion.options.options || [];
-      
-      const selectedOptionText = typeof options[optionIndex] === 'string' 
-        ? options[optionIndex] 
-        : options[optionIndex]?.text || options[optionIndex];
-        
-      setSelectedAnswer(selectedOptionText);
+      const options = getOptions();
+      setSelectedAnswer(options[optionIndex]);
     } else {
       setSelectedAnswer(optionIndex);
     }
   };
 
   const handleTrueFalseSelect = (value: boolean) => {
-    if (showFeedback || isSubmitting || isResuming) return;
+    if (locked) return;
     setSelectedAnswer(value);
   };
 
   const handleTextInputChange = (value: string) => {
-    if (showFeedback || isSubmitting || isResuming) return;
+    if (locked) return;
     setSelectedAnswer(value);
   };
 
-  const handleSubmitAnswer = async (isSkipped = false) => {
-    if (!currentQuestion || !session || isSubmitting || isResuming) return;
-    
+  // Synchronous lock: state-based guards are stale between two events in the same tick (Enter + click, timer + key)
+  const submittingRef = useRef(false);
+  const timeUpRef = useRef<() => void>(() => {});
+
+  const handleSubmitAnswer = async (isSkipped = false, forcedTimeTaken?: number) => {
+    if (!currentQuestion || !session || isSubmitting || isResuming || showFeedback || submittingRef.current) return;
+
     if (!isSkipped && selectedAnswer === null) {
-      alert('Please select an answer');
+      toast.error('Pick an answer first');
       return;
     }
 
@@ -154,43 +181,49 @@ export const QuizGameplay: React.FC<QuizGameplayProps> = ({
       return;
     }
 
+    submittingRef.current = true;
     try {
       setIsSubmitting(true);
+      // Time spent comes from this component's clock (pause-aware), not the store's separate timer
+      const limit = session.timePerQuestion || 0;
+      const timeTaken = forcedTimeTaken !== undefined ? forcedTimeTaken : limit
+        ? Math.min(limit, Math.max(0, Math.round(limit - questionTimer.timeRemaining)))
+        : undefined;
       questionTimer.stop();
-
-      const timeTaken = session.timePerQuestion 
-        ? session.timePerQuestion - questionTimer.timeRemaining
-        : Math.floor((Date.now() - questionTimer.startTime) / 1000);
 
       await submitAnswer({
         questionId: currentQuestion.id,
+        timeTaken,
         userAnswer: isSkipped ? null : selectedAnswer,
         hintsUsed,
         skipped: isSkipped,
       });
 
+      // Feedback stays up until the store swaps in the next question; the reset lives in the
+      // currentQuestion?.id effect below, so no timer here can unlock a stale question.
       setShowFeedback(true);
-
-      // Reset for next question
-      setTimeout(() => {
-        setSelectedAnswer(null);
-        setShowFeedback(false);
-        setHintsUsed(0);
-        setShowHint(false);
-        
-        // The quiz store will handle navigation to the next question or completion
-      }, session.showExplanations ? 3000 : 1500);
-
     } catch (err) {
       console.error('Failed to submit answer:', err);
+      toast.error('Answer not saved. Syncing with the server…');
+      setSelectedAnswer(null);
+      // Re-sync: the server may already have recorded this answer (duplicate submit)
+      loadSession(sessionId).catch(() => {});
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
 
+  // Time ran out: lock in whatever is selected, otherwise skip, then the store moves on to the next question
+  timeUpRef.current = () => {
+    if (!currentQuestion || isSubmitting || isResuming || showFeedback) return;
+    const hasSelection = selectedAnswer !== null && selectedAnswer !== '';
+    handleSubmitAnswer(!hasSelection, session?.timePerQuestion || undefined);
+  };
+
   const handlePause = async () => {
     if (!session || session.status !== 'IN_PROGRESS') return;
-    
+
     try {
       questionTimer.pause();
       await pauseSession(sessionId);
@@ -199,20 +232,20 @@ export const QuizGameplay: React.FC<QuizGameplayProps> = ({
       console.error('Failed to pause quiz:', err);
       // Resume the timer if pause failed
       questionTimer.resume();
-      alert('Failed to pause quiz. Please try again.');
+      toast.error('Could not pause the quiz. Try again.');
     }
   };
 
   const handleResume = async () => {
     if (!session || session.status !== 'PAUSED' || isResuming) return;
-    
+
     try {
       setIsResuming(true);
       await resumeSession(sessionId);
-      
+
       // Wait a brief moment for the state to update and then verify
-      await new Promise(resolve => setTimeout(resolve, 100));
-      
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
       // Verify the session was resumed successfully
       const updatedSession = useQuizStore.getState().session;
       if (updatedSession?.status === 'IN_PROGRESS') {
@@ -223,7 +256,7 @@ export const QuizGameplay: React.FC<QuizGameplayProps> = ({
       }
     } catch (err) {
       console.error('Failed to resume quiz:', err);
-      alert('Failed to resume quiz. Please try refreshing the page or contact support.');
+      toast.error('Could not resume. Refresh the page and try again.');
     } finally {
       setIsResuming(false);
     }
@@ -236,9 +269,245 @@ export const QuizGameplay: React.FC<QuizGameplayProps> = ({
     }
   };
 
-  const renderQuestion = () => {
-    if (!currentQuestion) return null;
+  // ---- Keyboard: A–D / 1–4 choose, T/F for true-false, Enter locks in ----
+  const kbRef = useRef({ handleMultipleChoiceSelect, handleTrueFalseSelect, handleSubmitAnswer, selectedAnswer, locked });
+  kbRef.current = { handleMultipleChoiceSelect, handleTrueFalseSelect, handleSubmitAnswer, selectedAnswer, locked };
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = kbRef.current;
+      if (k.locked || !currentQuestion || session?.status !== 'IN_PROGRESS') return;
+
+      const key = e.key.toLowerCase();
+      if (currentQuestion.questionType === 'MULTIPLE_CHOICE') {
+        const idx = /^[1-6]$/.test(key) ? Number(key) - 1 : 'abcdef'.indexOf(key);
+        if (idx >= 0 && idx < getOptions().length && key.length === 1) {
+          e.preventDefault();
+          k.handleMultipleChoiceSelect(idx);
+          return;
+        }
+      }
+      if (currentQuestion.questionType === 'TRUE_FALSE') {
+        if (key === 't' || key === '1') { e.preventDefault(); k.handleTrueFalseSelect(true); return; }
+        if (key === 'f' || key === '2') { e.preventDefault(); k.handleTrueFalseSelect(false); return; }
+      }
+      if (key === 'enter' && k.selectedAnswer !== null) {
+        e.preventDefault();
+        k.handleSubmitAnswer(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentQuestion?.id, currentQuestion?.questionType, session?.status]);
+
+  // On short screens the feedback panel opens under the floating action bar: bring it into view
+  useEffect(() => {
+    if (!showFeedback) return;
+    const id = window.setTimeout(() => {
+      const el = feedbackRef.current;
+      if (!el) return;
+      const bottom = el.getBoundingClientRect().bottom;
+      if (bottom > window.innerHeight - 110) {
+        window.scrollBy({ top: bottom - window.innerHeight + 140, behavior: 'smooth' });
+      }
+    }, 500);
+    return () => window.clearTimeout(id);
+  }, [showFeedback]);
+
+  // ---- Correct answer: confetti from the chosen tile ----
+  useEffect(() => {
+    if (!showFeedback || !lastSubmittedAnswer?.isCorrect) return;
+    const key = String(selectedAnswer);
+    const el = tileRefs.current[key];
+    if (el) {
+      const r = el.getBoundingClientRect();
+      fireConfetti({ x: r.left + r.width / 2, y: r.top + r.height / 2, count: 46, power: 11, spread: Math.PI * 1.2 });
+    } else {
+      fireConfetti({ count: 46, power: 11 });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showFeedback]);
+
+  // Consecutive correct answers ending at the latest
+  const streak = useMemo(() => {
+    let s = 0;
+    for (let i = userAnswers.length - 1; i >= 0; i--) {
+      if (userAnswers[i]?.isCorrect) s++;
+      else break;
+    }
+    return s;
+  }, [userAnswers]);
+
+  if (isLoading || !session) {
+    return (
+      <div className="relative flex min-h-screen flex-col items-center justify-center gap-4">
+        <Backdrop />
+        <LoadingSpinner size="lg" />
+        <div className="eyebrow animate-pulse">Loading quiz</div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="relative flex min-h-screen flex-col items-center justify-center gap-5 px-6">
+        <Backdrop />
+        <div className="max-w-md"><ErrorNote>{error}</ErrorNote></div>
+        <Button onClick={() => window.location.reload()}>Retry</Button>
+      </div>
+    );
+  }
+
+  if (!currentQuestion) {
+    return (
+      <div className="relative flex min-h-screen flex-col items-center justify-center gap-5 px-6 text-center">
+        <Backdrop intense />
+        <div className="eyebrow text-volt-400">Final whistle</div>
+        <h1 className="display text-5xl sm:text-6xl">Quiz complete.</h1>
+        <Button size="lg" onClick={onQuizComplete} rightIcon={<ArrowRightIcon className="h-5 w-5" />}>
+          See results
+        </Button>
+      </div>
+    );
+  }
+
+  const total = session.totalQuestions;
+  const displayIndex = showFeedback ? Math.max(0, session.questionsAnswered - 1) : session.currentQuestionIndex;
+  const duration = session.timePerQuestion || 0;
+  const remaining = questionTimer.timeRemaining;
+  const timerPct = duration ? Math.max(0, Math.min(100, (remaining / duration) * 100)) : 100;
+  const urgent = !!duration && remaining <= 5 && !showFeedback;
+  const warn = !!duration && remaining <= 10 && !urgent;
+  const options = getOptions();
+  const correctAnswerText = lastSubmittedAnswer?.correctAnswer;
+  const wasCorrect = !!lastSubmittedAnswer?.isCorrect;
+  const skipped = showFeedback && selectedAnswer === null;
+  const paused = session.status === 'PAUSED';
+
+  // Tile state for MC / TF
+  const tileState = (answer: unknown, isTrueFalse = false): 'idle' | 'selected' | 'correct' | 'wrong' | 'dim' => {
+    if (!showFeedback) return selectedAnswer !== null && selectedAnswer === answer ? 'selected' : 'idle';
+    const isChosen = selectedAnswer !== null && selectedAnswer === answer;
+    const isRight = correctAnswerText !== undefined && correctAnswerText !== null
+      ? norm(answer) === norm(correctAnswerText)
+      : wasCorrect && isChosen;
+    if (isRight) return 'correct';
+    if (isChosen) return 'wrong';
+    void isTrueFalse;
+    return 'dim';
+  };
+
+  const tileClass = (state: ReturnType<typeof tileState>) =>
+    ({
+      idle: 'bg-ink-900 ring-1 ring-white/10 hover:ring-white/30',
+      selected: 'bg-volt-400/10 ring-2 ring-volt-400 shadow-[0_0_40px_-12px_rgba(214,255,58,0.55)]',
+      correct: 'bg-success-400/15 ring-2 ring-success-400 shadow-[0_0_44px_-10px_rgba(61,220,151,0.6)] animate-pop',
+      wrong: 'bg-error-500/15 ring-2 ring-error-500 animate-shake',
+      dim: 'bg-ink-900 ring-1 ring-white/5 opacity-40',
+    })[state];
+
+  const keyClass = (state: ReturnType<typeof tileState>) =>
+    ({
+      idle: '',
+      selected: '!border-volt-400 !bg-volt-400 !text-ink-950',
+      correct: '!border-success-400 !bg-success-400 !text-ink-950',
+      wrong: '!border-error-500 !bg-error-500 !text-ink-950',
+      dim: '',
+    })[state];
+
+  const hints = (currentQuestion.hints as string[] | undefined) || [];
+
+  const renderMultipleChoice = () => (
+    <div className="grid gap-3 sm:grid-cols-2" role="group" aria-label="Answer options">
+      {options.map((optionText, index) => {
+        const state = tileState(optionText);
+        return (
+          <motion.button
+            key={`${currentQuestion.id}-${index}`}
+            ref={(el) => { tileRefs.current[optionText] = el; }}
+            type="button"
+            onClick={() => handleMultipleChoiceSelect(index)}
+            disabled={locked}
+            aria-pressed={state === 'selected'}
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: state === 'dim' ? 0.4 : 1, y: 0 }}
+            transition={{ delay: 0.12 + index * 0.06, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+            whileHover={locked ? undefined : { y: -3 }}
+            whileTap={locked ? undefined : { scale: 0.975 }}
+            className={`group relative flex items-center gap-4 rounded-2xl p-4 text-left transition-[background-color,box-shadow] duration-300 disabled:cursor-default sm:p-5 ${tileClass(state)}`}
+          >
+            <span className={`keycap shrink-0 transition-colors duration-200 ${keyClass(state)}`}>
+              {state === 'correct' ? <CheckIcon className="h-4 w-4" /> : state === 'wrong' ? <XMarkIcon className="h-4 w-4" /> : LETTERS[index]}
+            </span>
+            <span className="min-w-0 flex-1 text-base font-semibold leading-snug text-ink-50 sm:text-lg">{optionText}</span>
+          </motion.button>
+        );
+      })}
+    </div>
+  );
+
+  const renderTrueFalse = () => (
+    <div className="grid grid-cols-2 gap-3 sm:gap-4" role="group" aria-label="True or false">
+      {[true, false].map((val, i) => {
+        const state = tileState(val, true);
+        return (
+          <motion.button
+            key={String(val)}
+            ref={(el) => { tileRefs.current[String(val)] = el; }}
+            type="button"
+            onClick={() => handleTrueFalseSelect(val)}
+            disabled={locked}
+            aria-pressed={state === 'selected'}
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: state === 'dim' ? 0.4 : 1, y: 0 }}
+            transition={{ delay: 0.12 + i * 0.08, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+            whileHover={locked ? undefined : { y: -4 }}
+            whileTap={locked ? undefined : { scale: 0.97 }}
+            className={`group relative flex min-h-[9rem] flex-col items-center justify-center gap-2 rounded-3xl p-6 transition-[background-color,box-shadow] duration-300 disabled:cursor-default sm:min-h-[12rem] ${tileClass(state)}`}
+          >
+            <span
+              className={`display text-6xl sm:text-8xl ${
+                state === 'correct' ? 'text-success-400' : state === 'wrong' ? 'text-error-400' : val ? 'text-success-400' : 'text-error-400'
+              }`}
+              aria-hidden
+            >
+              {val ? '✓' : '✗'}
+            </span>
+            <span className="display text-3xl sm:text-4xl">{val ? 'True' : 'False'}</span>
+            <span className={`keycap absolute left-3 top-3 ${keyClass(state)}`}>{val ? 'T' : 'F'}</span>
+          </motion.button>
+        );
+      })}
+    </div>
+  );
+
+  const renderTextInput = () => (
+    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
+      <label htmlFor="quiz-text-answer" className="sr-only">Your answer</label>
+      <input
+        id="quiz-text-answer"
+        type="text"
+        autoFocus
+        autoComplete="off"
+        value={selectedAnswer || ''}
+        onChange={(e) => handleTextInputChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && selectedAnswer) { e.preventDefault(); handleSubmitAnswer(false); }
+        }}
+        disabled={locked}
+        placeholder="Type your answer…"
+        className={`w-full border-0 border-b-2 bg-transparent px-1 py-4 font-display text-3xl font-bold tracking-tight text-ink-50 placeholder-ink-600 outline-none transition-colors duration-300 focus:ring-0 sm:text-5xl ${
+          showFeedback ? (wasCorrect ? 'border-success-400 text-success-400' : 'border-error-500 text-error-400 animate-shake') : 'border-ink-600 focus:border-volt-400'
+        }`}
+      />
+    </motion.div>
+  );
+
+  const renderQuestion = () => {
     switch (currentQuestion.questionType) {
       case 'MULTIPLE_CHOICE':
         return renderMultipleChoice();
@@ -247,325 +516,269 @@ export const QuizGameplay: React.FC<QuizGameplayProps> = ({
       case 'TEXT_INPUT':
         return renderTextInput();
       default:
-        return <div>Unsupported question type</div>;
+        return <div className="text-ink-400">Unsupported question type</div>;
     }
   };
 
-  const renderMultipleChoice = () => {
-    if (!currentQuestion?.options) return null;
-
-    const options = Array.isArray(currentQuestion.options) 
-      ? currentQuestion.options 
-      : currentQuestion.options.options || [];
-
-    return (
-      <div className="space-y-3">
-        {options.map((option: any, index: number) => {
-          const optionText = typeof option === 'string' ? option : option.text || option;
-          const isSelected = selectedAnswer === optionText;
-          
-          return (
-            <div
-              key={index}
-              onClick={() => handleMultipleChoiceSelect(index)}
-              className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
-                isSelected
-                  ? 'border-blue-500 bg-blue-50 dark:bg-blue-900'
-                  : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500'
-              } ${showFeedback ? 'cursor-not-allowed opacity-75' : ''}`}
-            >
-              <div className="flex items-center space-x-3">
-                <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${
-                  isSelected
-                    ? 'border-blue-500 bg-blue-500'
-                    : 'border-gray-300 dark:border-gray-600'
-                }`}>
-                  {isSelected && (
-                    <div className="w-2 h-2 bg-white rounded-full" />
-                  )}
-                </div>
-                <span className="text-gray-900 dark:text-white">
-                  {optionText}
-                </span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    );
-  };
-
-  const renderTrueFalse = () => {
-    return (
-      <div className="grid grid-cols-2 gap-4">
-        <div
-          onClick={() => handleTrueFalseSelect(true)}
-          className={`p-6 rounded-lg border-2 cursor-pointer transition-all text-center ${
-            selectedAnswer === true
-              ? 'border-green-500 bg-green-50 dark:bg-green-900'
-              : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500'
-          } ${showFeedback ? 'cursor-not-allowed opacity-75' : ''}`}
-        >
-          <div className="text-4xl mb-2">✓</div>
-          <span className="text-lg font-medium text-gray-900 dark:text-white">True</span>
-        </div>
-        <div
-          onClick={() => handleTrueFalseSelect(false)}
-          className={`p-6 rounded-lg border-2 cursor-pointer transition-all text-center ${
-            selectedAnswer === false
-              ? 'border-red-500 bg-red-50 dark:bg-red-900'
-              : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500'
-          } ${showFeedback ? 'cursor-not-allowed opacity-75' : ''}`}
-        >
-          <div className="text-4xl mb-2">✗</div>
-          <span className="text-lg font-medium text-gray-900 dark:text-white">False</span>
-        </div>
-      </div>
-    );
-  };
-
-  const renderTextInput = () => {
-    return (
-      <div>
-        <textarea
-          value={selectedAnswer || ''}
-          onChange={(e) => handleTextInputChange(e.target.value)}
-          disabled={showFeedback}
-          placeholder="Type your answer here..."
-          className="w-full p-4 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:text-white"
-          rows={4}
-        />
-      </div>
-    );
-  };
-
-  const renderFeedback = () => {
-    if (!showFeedback || !lastSubmittedAnswer) return null;
-
-    return (
-      <Card className={`mt-6 p-4 ${
-        lastSubmittedAnswer.isCorrect 
-          ? 'bg-green-50 border-green-200 dark:bg-green-900 dark:border-green-700' 
-          : 'bg-red-50 border-red-200 dark:bg-red-900 dark:border-red-700'
-      }`}>
-        <div className="flex items-center space-x-2 mb-2">
-          <div className={`text-2xl ${lastSubmittedAnswer.isCorrect ? 'text-green-600' : 'text-red-600'}`}>
-            {lastSubmittedAnswer.isCorrect ? '✓' : '✗'}
-          </div>
-          <span className={`font-semibold ${
-            lastSubmittedAnswer.isCorrect 
-              ? 'text-green-800 dark:text-green-200' 
-              : 'text-red-800 dark:text-red-200'
-          }`}>
-            {lastSubmittedAnswer.isCorrect ? 'Correct!' : 'Incorrect'}
-          </span>
-          <Badge className="bg-blue-100 text-blue-800">
-            +{lastSubmittedAnswer.pointsEarned} points
-          </Badge>
-        </div>
-        
-        {lastSubmittedAnswer.explanation && (
-          <p className="text-gray-700 dark:text-gray-300 mb-2">
-            {lastSubmittedAnswer.explanation}
-          </p>
-        )}
-        
-        {!lastSubmittedAnswer.isCorrect && lastSubmittedAnswer.correctAnswer && (
-          <p className="text-gray-600 dark:text-gray-400">
-            <span className="font-medium">Correct answer:</span> {lastSubmittedAnswer.correctAnswer}
-          </p>
-        )}
-
-        <div className="flex space-x-4 text-sm text-gray-600 dark:text-gray-400 mt-2">
-          <span>Base: +{lastSubmittedAnswer.scoring?.basePoints || 0}</span>
-          {lastSubmittedAnswer.scoring?.timeBonus > 0 && (
-            <span>Time Bonus: +{lastSubmittedAnswer.scoring.timeBonus}</span>
-          )}
-          {lastSubmittedAnswer.scoring?.streakBonus > 0 && (
-            <span>Streak: +{lastSubmittedAnswer.scoring.streakBonus}</span>
-          )}
-          {lastSubmittedAnswer.scoring?.difficultyBonus > 0 && (
-            <span>Difficulty: +{lastSubmittedAnswer.scoring.difficultyBonus}</span>
-          )}
-        </div>
-      </Card>
-    );
-  };
-
-  if (isLoading || !session) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <LoadingSpinner size="lg" />
-        <span className="ml-2">Loading quiz...</span>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-screen">
-        <div className="text-red-600 text-lg mb-4">Error: {error}</div>
-        <Button onClick={() => window.location.reload()}>
-          Retry
-        </Button>
-      </div>
-    );
-  }
-
-  if (!currentQuestion) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-screen">
-        <div className="text-lg mb-4">Quiz completed!</div>
-        <Button onClick={onQuizComplete}>
-          View Results
-        </Button>
-      </div>
-    );
-  }
-
-  const progress = ((session.questionsAnswered / session.totalQuestions) * 100);
+  const scoring = lastSubmittedAnswer?.scoring;
+  const advanceSeconds = session.showExplanations ? 3 : 1.5;
 
   return (
-    <div className="max-w-4xl mx-auto p-6 min-h-screen">
-      {/* Header */}
-      <div className="mb-8">
-        <div className="flex justify-between items-center mb-4">
-          <div className="flex items-center space-x-4">
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-              {session.title || 'Quiz'}
+    <div className="relative flex min-h-screen flex-col">
+      <Backdrop />
+
+      {/* ---------- HUD ---------- */}
+      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-ink-950/80 backdrop-blur-xl">
+        {/* Draining timer */}
+        {duration > 0 && (
+          <div className="h-1 w-full bg-white/[0.06]" role="progressbar" aria-label="Time remaining" aria-valuemin={0} aria-valuemax={duration} aria-valuenow={remaining}>
+            <div
+              className={`h-full ${urgent ? 'animate-pulse bg-error-500 shadow-[0_0_16px_rgba(255,90,95,0.8)]' : warn ? 'bg-warning-400' : 'bg-volt-400 shadow-[0_0_14px_rgba(214,255,58,0.6)]'}`}
+              style={{ width: `${timerPct}%`, transition: 'width 1s linear, background-color .3s' }}
+            />
+          </div>
+        )}
+
+        <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-3 sm:gap-5 sm:px-6">
+          <LogoMark className="hidden h-7 w-7 shrink-0 sm:block" />
+
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <span className="eyebrow !text-ink-300">
+                Q <span className="num text-ink-50">{String(displayIndex + 1).padStart(2, '0')}</span>
+                <span className="text-ink-600"> / {String(total).padStart(2, '0')}</span>
+              </span>
+              {paused && <span className="rounded bg-warning-400/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-warning-400">Paused</span>}
+              <span className="hidden truncate text-xs text-ink-500 sm:inline">{session.title || 'Quiz'}</span>
+            </div>
+            {/* Segment tracker */}
+            <div className="mt-2 flex gap-1" aria-hidden>
+              {Array.from({ length: total }).map((_, i) => {
+                let cls = 'bg-white/10';
+                if (i < displayIndex || (i === displayIndex && showFeedback)) {
+                  const ok = i === displayIndex ? wasCorrect : userAnswers[i]?.isCorrect;
+                  cls = ok === true ? 'bg-success-400' : ok === false ? 'bg-error-500' : 'bg-volt-400/60';
+                } else if (i === displayIndex) {
+                  cls = 'bg-volt-400';
+                }
+                return (
+                  <motion.span
+                    key={i}
+                    layout
+                    animate={{ scaleY: i === displayIndex ? 1.6 : 1 }}
+                    className={`h-1 flex-1 origin-center rounded-full transition-colors duration-500 ${cls}`}
+                  />
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Streak */}
+          <AnimatePresence>
+            {streak >= 2 && (
+              <motion.div
+                key={streak}
+                initial={{ scale: 0.4, opacity: 0, y: 8 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.6, opacity: 0 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 20 }}
+                className="flex items-center gap-1 rounded-full bg-flame/15 px-2.5 py-1 text-flame ring-1 ring-flame/30"
+                title={`${streak} correct in a row`}
+              >
+                <span className="animate-flicker text-base leading-none" aria-hidden>🔥</span>
+                <span className="num text-sm font-bold">{streak}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Score */}
+          <div className="relative text-right">
+            <div className="eyebrow !text-[10px]">Score</div>
+            <div className="num text-xl font-bold leading-none text-volt-400 sm:text-2xl">
+              <CountUp value={session.totalScore} duration={0.7} />
+            </div>
+            <AnimatePresence>
+              {showFeedback && wasCorrect && lastSubmittedAnswer && (
+                <motion.span
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: -18 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.5 }}
+                  className="num pointer-events-none absolute right-0 top-0 text-sm font-bold text-success-400"
+                >
+                  +{lastSubmittedAnswer.pointsEarned}
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Timer digits */}
+          {duration > 0 && (
+            <div
+              className={`num w-[3.2rem] shrink-0 text-right text-3xl font-bold leading-none sm:w-16 sm:text-4xl ${
+                urgent ? 'animate-pulse text-error-400' : warn ? 'text-warning-400' : 'text-ink-50'
+              }`}
+              aria-hidden
+            >
+              {String(Math.max(0, Math.ceil(remaining))).padStart(2, '0')}
+            </div>
+          )}
+        </div>
+      </header>
+
+      {/* ---------- Stage ---------- */}
+      <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-44 pt-8 sm:px-6 sm:pt-12">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={currentQuestion.id}
+            initial={{ opacity: 0, x: 70, filter: 'blur(10px)' }}
+            animate={{ opacity: 1, x: 0, filter: 'blur(0px)' }}
+            exit={{ opacity: 0, x: -70, filter: 'blur(10px)' }}
+            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <div className="mb-5 flex flex-wrap items-center gap-2">
+              <DifficultyPill level={currentQuestion.difficultyLevel} />
+              <MetaPill>{getQuestionTypeLabel(currentQuestion.questionType)}</MetaPill>
+              <MetaPill className="!text-volt-400">{currentQuestion.points} pts</MetaPill>
+              {currentQuestion.categories?.[0] && <MetaPill>{currentQuestion.categories[0].name}</MetaPill>}
+            </div>
+
+            <h1 className="display mb-8 text-balance text-[clamp(1.9rem,5.2vw,3.4rem)] !leading-[1.02] sm:mb-10">
+              {currentQuestion.questionText}
             </h1>
-            {session.status === 'PAUSED' && (
-              <Badge className="bg-orange-100 text-orange-800">Paused</Badge>
-            )}
-          </div>
-          
-          <div className="flex items-center space-x-4">
-            <span className="text-gray-600 dark:text-gray-400">
-              Score: <span className="font-bold text-blue-600">{session.totalScore}</span>
-            </span>
-            
-            {session.timePerQuestion && (
-              <div className={`text-lg font-mono ${
-                questionTimer.timeRemaining <= 10 
-                  ? 'text-red-600 font-bold' 
-                  : questionTimer.timeRemaining <= 30
-                  ? 'text-yellow-600'
-                  : 'text-gray-900 dark:text-white'
-              }`}>
-                {questionTimer.formatTime()}
-              </div>
-            )}
-          </div>
-        </div>
 
-        {/* Progress */}
-        <div className="mb-4">
-          <div className="flex justify-between text-sm text-gray-600 dark:text-gray-400 mb-2">
-            <span>Question {session.currentQuestionIndex + 1} of {session.totalQuestions}</span>
-            <span>{Math.round(progress)}% Complete</span>
-          </div>
-          <Progress value={progress} className="w-full" />
-        </div>
-      </div>
-
-      {/* Question */}
-      <Card className="p-6 mb-6">
-        <div className="flex items-center space-x-2 mb-4">
-          <Badge className={getDifficultyColor(currentQuestion.difficultyLevel)}>
-            {DIFFICULTY_NAMES[currentQuestion.difficultyLevel]}
-          </Badge>
-          <Badge className="bg-gray-100 text-gray-800">
-            {getQuestionTypeIcon(currentQuestion.questionType)} {getQuestionTypeLabel(currentQuestion.questionType)}
-          </Badge>
-          <Badge className="bg-green-100 text-green-800">
-            {currentQuestion.points} points
-          </Badge>
-        </div>
-
-        <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">
-          {currentQuestion.questionText}
-        </h2>
-
-        {renderQuestion()}
+            {renderQuestion()}
+          </motion.div>
+        </AnimatePresence>
 
         {/* Hint */}
-        {currentQuestion.hints && hintsUsed < (currentQuestion.hints as string[]).length && (
-          <div className="mt-4">
-            <Button
-              variant="secondary"
-              size="sm"
+        {!showFeedback && hints.length > 0 && hintsUsed < hints.length && (
+          <div className="mt-6">
+            <button
+              type="button"
               onClick={handleUseHint}
-              disabled={showFeedback || isResuming}
+              disabled={locked}
+              className="inline-flex items-center gap-2 rounded-lg px-3 py-2 font-mono text-xs uppercase tracking-widest text-warning-400 transition-colors hover:bg-warning-400/10 disabled:opacity-40"
             >
-              Use Hint ({(currentQuestion.hints as string[]).length - hintsUsed} remaining)
-            </Button>
+              <LightBulbIcon className="h-4 w-4" />
+              Use a hint · {hints.length - hintsUsed} left
+            </button>
           </div>
         )}
-
-        {showHint && currentQuestion.hints && hintsUsed > 0 && (
-          <div className="mt-4 p-3 bg-yellow-50 dark:bg-yellow-900 border border-yellow-200 dark:border-yellow-700 rounded-lg">
-            <p className="text-yellow-800 dark:text-yellow-200">
-              💡 Hint: {(currentQuestion.hints as string[])[hintsUsed - 1]}
-            </p>
-          </div>
-        )}
-      </Card>
-
-      {/* Feedback */}
-      {renderFeedback()}
-
-      {/* Action Buttons */}
-      <div className="flex justify-between mt-8">
-        <div className="space-x-2">
-          {session.allowPause && session.status === 'IN_PROGRESS' && (
-            <Button
-              variant="secondary"
-              onClick={handlePause}
-              disabled={isSubmitting || showFeedback || isResuming}
+        <AnimatePresence>
+          {!showFeedback && showHint && hintsUsed > 0 && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="mt-3 overflow-hidden"
             >
-              Pause Quiz
-            </Button>
+              <div className="flex gap-3 rounded-xl border border-warning-400/25 bg-warning-400/10 p-4 text-warning-200">
+                <LightBulbIcon className="mt-0.5 h-5 w-5 shrink-0 text-warning-400" />
+                <p>{hints[hintsUsed - 1]}</p>
+              </div>
+            </motion.div>
           )}
-          
-          {session.status === 'PAUSED' && (
-            <Button
-              variant="primary"
-              onClick={handleResume}
-              disabled={isSubmitting || isResuming}
-            >
-              {isResuming ? 'Resuming...' : 'Resume Quiz'}
-            </Button>
-          )}
-        </div>
+        </AnimatePresence>
 
-        <div className="space-x-2">
-          <Button
-            variant="secondary"
-            onClick={() => handleSubmitAnswer(true)}
-            disabled={isSubmitting || showFeedback || isResuming}
-          >
-            Skip Question
-          </Button>
-          
-          <Button
-            variant="primary"
-            onClick={() => handleSubmitAnswer(false)}
-            disabled={isSubmitting || showFeedback || selectedAnswer === null || isResuming}
-          >
-            {isSubmitting ? (
-              <>
-                <LoadingSpinner size="sm" className="mr-2" />
-                Submitting...
-              </>
-            ) : isResuming ? (
-              <>
-                <LoadingSpinner size="sm" className="mr-2" />
-                Resuming...
-              </>
-            ) : (
-              'Submit Answer'
+        {/* ---------- Feedback ---------- */}
+        <div ref={feedbackRef} aria-live="polite" aria-atomic="true">
+          <AnimatePresence>
+            {showFeedback && lastSubmittedAnswer && (
+              <motion.div
+                initial={{ opacity: 0, y: 24, height: 0 }}
+                animate={{ opacity: 1, y: 0, height: 'auto' }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                className="mt-8 overflow-hidden"
+              >
+                <div
+                  className={`relative overflow-hidden rounded-2xl p-5 ring-1 sm:p-6 ${
+                    wasCorrect ? 'bg-success-400/10 ring-success-400/40' : skipped ? 'bg-warning-400/10 ring-warning-400/30' : 'bg-error-500/10 ring-error-500/40'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <span
+                      className={`display text-3xl sm:text-4xl ${wasCorrect ? 'text-success-400' : skipped ? 'text-warning-400' : 'text-error-400'}`}
+                    >
+                      {wasCorrect ? 'Correct.' : skipped ? 'Skipped.' : 'Not quite.'}
+                    </span>
+                    <span className="num rounded-md bg-ink-950/60 px-2 py-1 text-sm font-bold text-ink-50">
+                      +{lastSubmittedAnswer.pointsEarned} pts
+                    </span>
+                    {scoring && (
+                      <span className="flex flex-wrap gap-1.5 font-mono text-[11px] uppercase tracking-wider text-ink-400">
+                        {scoring.timeBonus > 0 && <span>speed +{scoring.timeBonus}</span>}
+                        {scoring.streakBonus > 0 && <span>streak +{scoring.streakBonus}</span>}
+                        {scoring.difficultyBonus > 0 && <span>level +{scoring.difficultyBonus}</span>}
+                      </span>
+                    )}
+                  </div>
+
+                  {!wasCorrect && correctAnswerText !== undefined && correctAnswerText !== null && (
+                    <p className="mt-3 text-ink-200">
+                      <span className="eyebrow mr-2">Answer</span>
+                      <span className="font-semibold text-success-400">{String(correctAnswerText)}</span>
+                    </p>
+                  )}
+
+                  {lastSubmittedAnswer.explanation && (
+                    <p className="mt-3 max-w-2xl text-ink-300">{lastSubmittedAnswer.explanation}</p>
+                  )}
+
+                  {/* Auto-advance countdown */}
+                  <div className="mt-5 h-0.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <motion.div
+                      initial={{ width: '100%' }}
+                      animate={{ width: '0%' }}
+                      transition={{ duration: advanceSeconds, ease: 'linear' }}
+                      className={`h-full ${wasCorrect ? 'bg-success-400' : 'bg-ink-300'}`}
+                    />
+                  </div>
+                  <div className="eyebrow mt-2 !text-[10px]">Next question loading…</div>
+                </div>
+              </motion.div>
             )}
-          </Button>
+          </AnimatePresence>
+        </div>
+      </main>
+
+      {/* ---------- Action bar ---------- */}
+      <div className="pb-safe fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-ink-950 via-ink-950/90 to-transparent px-3 pt-10 sm:px-6">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 rounded-2xl bg-ink-800/90 p-2 shadow-lift ring-1 ring-white/10 backdrop-blur-xl">
+          <div className="flex items-center gap-1">
+            {session.allowPause && session.status === 'IN_PROGRESS' && (
+              <Button variant="ghost" size="sm" onClick={handlePause} disabled={isSubmitting || showFeedback || isResuming} leftIcon={<PauseIcon className="h-4 w-4" />} aria-label="Pause quiz">
+                <span className="hidden sm:inline">Pause</span>
+              </Button>
+            )}
+            {paused && (
+              <Button variant="secondary" size="sm" onClick={handleResume} disabled={isSubmitting || isResuming} leftIcon={<PlayIcon className="h-4 w-4" />}>
+                {isResuming ? 'Resuming…' : 'Resume'}
+              </Button>
+            )}
+            <Button variant="ghost" size="sm" onClick={() => handleSubmitAnswer(true)} disabled={isSubmitting || showFeedback || isResuming || paused} leftIcon={<ForwardIcon className="h-4 w-4" />}>
+              Skip
+            </Button>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="hidden items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-ink-500 md:flex">
+              {currentQuestion.questionType === 'MULTIPLE_CHOICE' && <><span className="keycap !h-6 !min-w-[1.5rem] !text-[10px]">A–D</span> choose</>}
+              {currentQuestion.questionType === 'TRUE_FALSE' && <><span className="keycap !h-6 !min-w-[1.5rem] !text-[10px]">T/F</span> choose</>}
+              <span className="keycap !h-6 !min-w-[1.5rem] !text-[10px]">↵</span> lock in
+            </span>
+            <Button
+              onClick={() => handleSubmitAnswer(false)}
+              disabled={isSubmitting || showFeedback || selectedAnswer === null || selectedAnswer === '' || isResuming || paused}
+              isLoading={isSubmitting}
+              loadingText="Locking…"
+              rightIcon={<ArrowRightIcon className="h-4 w-4" />}
+              className="!px-6"
+            >
+              Lock in
+            </Button>
+          </div>
         </div>
       </div>
     </div>

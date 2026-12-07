@@ -1,3 +1,4 @@
+import { isAnswerCorrect } from '@/utils/answer';
 import { 
   QuizSession, 
   QuizAnswer, 
@@ -8,6 +9,7 @@ import {
   Question
 } from '@prisma/client';
 import { prisma } from '@/config/database';
+import { HttpError } from '@/utils/httpError';
 import { logger } from '@/config/logger';
 import {
   QuizConfiguration,
@@ -74,7 +76,7 @@ export class QuizSessionService {
         
         // Ensure we have at least 1 question
         if (actualTotalQuestions < 1) {
-          throw new Error(`No questions available for the selected criteria. Please select different categories or criteria.`);
+          throw new HttpError(422, `No questions available for the selected criteria. Please select different categories or criteria.`, 'NO_QUESTIONS');
         }
       }
 
@@ -131,8 +133,13 @@ export class QuizSessionService {
     try {
       const session = await this.getSessionWithValidation(sessionId, userId);
 
+      // Idempotent: a repeated start (double click, reload) returns the running session
+      if (session.status === QuizSessionStatus.IN_PROGRESS || session.status === QuizSessionStatus.PAUSED) {
+        return this.mapSessionToResponse(session);
+      }
+
       if (session.status !== QuizSessionStatus.CREATED) {
-        throw new Error(`Cannot start session in status: ${session.status}`);
+        throw new HttpError(409, `Cannot start session in status: ${session.status}`, 'INVALID_SESSION_STATE');
       }
 
       const updatedSession = await prisma.quizSession.update({
@@ -162,12 +169,16 @@ export class QuizSessionService {
     try {
       const session = await this.getSessionWithValidation(sessionId, userId);
 
+      if (session.status === QuizSessionStatus.PAUSED) {
+        return this.mapSessionToResponse(session);
+      }
+
       if (session.status !== QuizSessionStatus.IN_PROGRESS) {
-        throw new Error(`Cannot pause session in status: ${session.status}`);
+        throw new HttpError(409, `Cannot pause session in status: ${session.status}`, 'INVALID_SESSION_STATE');
       }
 
       if (!session.allowPause) {
-        throw new Error('Pausing is not allowed for this quiz');
+        throw new HttpError(403, 'Pausing is not allowed for this quiz', 'PAUSE_NOT_ALLOWED');
       }
 
       const updatedSession = await prisma.quizSession.update({
@@ -194,8 +205,13 @@ export class QuizSessionService {
     try {
       const session = await this.getSessionWithValidation(sessionId, userId);
 
+      // Idempotent: answering a paused question auto-resumes, so a later resume may find it running already
+      if (session.status === QuizSessionStatus.IN_PROGRESS) {
+        return this.mapSessionToResponse(session);
+      }
+
       if (session.status !== QuizSessionStatus.PAUSED) {
-        throw new Error(`Cannot resume session in status: ${session.status}`);
+        throw new HttpError(409, `Cannot resume session in status: ${session.status}`, 'INVALID_SESSION_STATE');
       }
 
       // Calculate additional paused time
@@ -245,7 +261,7 @@ export class QuizSessionService {
       });
 
       if (!question) {
-        throw new Error(`Question not found: ${questionId}`);
+        throw new HttpError(404, `Question not found: ${questionId}`, 'QUESTION_NOT_FOUND');
       }
 
       return this.mapQuestionToQuizQuestion(question);
@@ -291,7 +307,7 @@ export class QuizSessionService {
       }
 
       if (session.status !== QuizSessionStatus.IN_PROGRESS) {
-        throw new Error(`Cannot submit answer for session in status: ${session.status}`);
+        throw new HttpError(409, `Cannot submit answer for session in status: ${session.status}`, 'INVALID_SESSION_STATE');
       }
 
       // Validate session state and question access
@@ -332,7 +348,7 @@ export class QuizSessionService {
           currentQuestionId,
           currentQuestionIndex: session.currentQuestionIndex
         });
-        throw new Error('Question is not the current question for this session');
+        throw new HttpError(409, 'Question is not the current question for this session', 'STALE_QUESTION');
       }
 
       // Get question details
@@ -348,11 +364,11 @@ export class QuizSessionService {
       });
 
       if (!question) {
-        throw new Error(`Question not found: ${questionId}`);
+        throw new HttpError(404, `Question not found: ${questionId}`, 'QUESTION_NOT_FOUND');
       }
 
       // Calculate correctness
-      const isCorrect = !skipped && this.isAnswerCorrect(userAnswer, question.correctAnswer);
+      const isCorrect = !skipped && this.isAnswerCorrect(userAnswer, question.correctAnswer, question.options);
 
       logger.info('Answer validation debug', {
         sessionId,
@@ -387,36 +403,39 @@ export class QuizSessionService {
         isCorrect
       });
 
-      // Save the answer
-      await prisma.quizAnswer.create({
-        data: {
-          sessionId,
-          questionId,
-          questionIndex: session.currentQuestionIndex,
-          userAnswer,
-          isCorrect,
-          pointsEarned: scoring.totalPoints,
-          timeTaken,
-          basePoints: scoring.basePoints,
-          timeBonus: scoring.timeBonus,
-          streakBonus: scoring.streakBonus,
-          difficultyBonus: scoring.difficultyBonus,
-          hintsUsed,
-          skipped,
-        },
-      });
-
-      // Update session progress
-      const updatedSession = await prisma.quizSession.update({
-        where: { id: sessionId },
-        data: {
-          currentQuestionIndex: session.currentQuestionIndex + 1,
-          questionsAnswered: session.questionsAnswered + 1,
-          correctAnswers: isCorrect ? session.correctAnswers + 1 : session.correctAnswers,
-          totalScore: session.totalScore + scoring.totalPoints,
-          totalTimeTaken: session.totalTimeTaken + timeTaken,
-        },
-      });
+      // Save the answer and advance the session atomically. A half-applied write
+      // (answer stored, index not advanced) would make every retry hit the
+      // [sessionId, questionIndex] unique constraint.
+      const [, updatedSession] = await prisma.$transaction([
+        prisma.quizAnswer.create({
+          data: {
+            sessionId,
+            questionId,
+            questionIndex: session.currentQuestionIndex,
+            // Skipped answers have no value; the required Json column rejects null on MongoDB
+            userAnswer: userAnswer ?? '',
+            isCorrect,
+            pointsEarned: scoring.totalPoints,
+            timeTaken,
+            basePoints: scoring.basePoints,
+            timeBonus: scoring.timeBonus,
+            streakBonus: scoring.streakBonus,
+            difficultyBonus: scoring.difficultyBonus,
+            hintsUsed,
+            skipped,
+          },
+        }),
+        prisma.quizSession.update({
+          where: { id: sessionId },
+          data: {
+            currentQuestionIndex: session.currentQuestionIndex + 1,
+            questionsAnswered: session.questionsAnswered + 1,
+            correctAnswers: isCorrect ? session.correctAnswers + 1 : session.correctAnswers,
+            totalScore: session.totalScore + scoring.totalPoints,
+            totalTimeTaken: session.totalTimeTaken + timeTaken,
+          },
+        }),
+      ]);
 
       // Check if quiz is complete
       let nextQuestion: QuizQuestion | null = null;
@@ -559,20 +578,24 @@ export class QuizSessionService {
   // Private helper methods
   
   private async getSessionWithValidation(sessionId: string, userId: string): Promise<QuizSession> {
+    if (!/^[a-f0-9]{24}$/i.test(sessionId)) {
+      throw new HttpError(404, 'Quiz session not found', 'SESSION_NOT_FOUND');
+    }
+
     const session = await prisma.quizSession.findUnique({
       where: { id: sessionId },
     });
 
     if (!session) {
-      throw new Error('Quiz session not found');
+      throw new HttpError(404, 'Quiz session not found', 'SESSION_NOT_FOUND');
     }
 
     if (session.userId !== userId) {
-      throw new Error('Access denied to quiz session');
+      throw new HttpError(403, 'Access denied to quiz session', 'FORBIDDEN');
     }
 
     if (session.expiresAt && session.expiresAt < new Date()) {
-      throw new Error('Quiz session has expired');
+      throw new HttpError(410, 'Quiz session has expired', 'SESSION_EXPIRED');
     }
 
     return session;
@@ -584,7 +607,7 @@ export class QuizSessionService {
     });
 
     if (!user) {
-      throw new Error('User not found');
+      throw new HttpError(404, 'User not found', 'USER_NOT_FOUND');
     }
 
     // Clean up abandoned sessions (older than 2 hours for IN_PROGRESS/PAUSED, or 1 hour for CREATED)
@@ -623,33 +646,45 @@ export class QuizSessionService {
     });
 
     if (activeSessions >= MAX_CONCURRENT_SESSIONS) {
-      throw new Error(`Maximum concurrent sessions (${MAX_CONCURRENT_SESSIONS}) reached`);
+      throw new HttpError(429, `Maximum concurrent sessions (${MAX_CONCURRENT_SESSIONS}) reached`, 'TOO_MANY_SESSIONS');
     }
   }
 
   private validateQuizConfiguration(config: QuizConfiguration): void {
     if (config.totalQuestions < 1 || config.totalQuestions > 100) {
-      throw new Error('Total questions must be between 1 and 100');
+      throw new HttpError(400, 'Total questions must be between 1 and 100', 'INVALID_CONFIG');
     }
 
     if (config.categoryIds.length === 0) {
-      throw new Error('At least one category must be selected');
+      throw new HttpError(400, 'At least one category must be selected', 'INVALID_CONFIG');
+    }
+
+    if (!config.categoryIds.every((id) => typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id))) {
+      throw new HttpError(400, 'Invalid category selected', 'INVALID_CONFIG');
     }
 
     if (config.difficultyLevels.length === 0) {
-      throw new Error('At least one difficulty level must be selected');
+      throw new HttpError(400, 'At least one difficulty level must be selected', 'INVALID_CONFIG');
     }
 
     if (config.questionTypes.length === 0) {
-      throw new Error('At least one question type must be selected');
+      throw new HttpError(400, 'At least one question type must be selected', 'INVALID_CONFIG');
+    }
+
+    if (!config.questionTypes.every((t) => ['MULTIPLE_CHOICE', 'TRUE_FALSE', 'TEXT_INPUT'].includes(t as string))) {
+      throw new HttpError(400, 'Invalid question type', 'INVALID_CONFIG');
+    }
+
+    if (!config.difficultyLevels.every((d) => [1, 2, 3].includes(d as number))) {
+      throw new HttpError(400, 'Invalid difficulty level', 'INVALID_CONFIG');
     }
 
     if (config.timePerQuestion && (config.timePerQuestion < 5 || config.timePerQuestion > 300)) {
-      throw new Error('Time per question must be between 5 and 300 seconds');
+      throw new HttpError(400, 'Time per question must be between 5 and 300 seconds', 'INVALID_CONFIG');
     }
 
     if (config.totalTimeLimit && (config.totalTimeLimit < 60 || config.totalTimeLimit > 7200)) {
-      throw new Error('Total time limit must be between 1 minute and 2 hours');
+      throw new HttpError(400, 'Total time limit must be between 1 minute and 2 hours', 'INVALID_CONFIG');
     }
   }
 
@@ -728,48 +763,8 @@ export class QuizSessionService {
     return shuffled;
   }
 
-  private isAnswerCorrect(userAnswer: any, correctAnswer: any): boolean {
-    // Handle different question types
-    if (Array.isArray(correctAnswer)) {
-      if (!Array.isArray(userAnswer)) return false;
-      return JSON.stringify(userAnswer.sort()) === JSON.stringify(correctAnswer.sort());
-    }
-
-    if (typeof correctAnswer === 'boolean') {
-      return Boolean(userAnswer) === correctAnswer;
-    }
-
-    if (typeof correctAnswer === 'string') {
-      return String(userAnswer).trim().toLowerCase() === String(correctAnswer).trim().toLowerCase();
-    }
-
-    // Handle case where correctAnswer might be a JSON string (from database)
-    // Try to parse it and compare the actual value
-    let actualCorrectAnswer = correctAnswer;
-    if (typeof correctAnswer === 'string' && correctAnswer.startsWith('"') && correctAnswer.endsWith('"')) {
-      try {
-        actualCorrectAnswer = JSON.parse(correctAnswer);
-      } catch (e) {
-        // If parsing fails, use the original value
-        actualCorrectAnswer = correctAnswer;
-      }
-    }
-
-    // Re-run comparison with parsed value
-    if (typeof actualCorrectAnswer === 'string') {
-      return String(userAnswer).trim().toLowerCase() === String(actualCorrectAnswer).trim().toLowerCase();
-    }
-
-    if (typeof actualCorrectAnswer === 'boolean') {
-      return Boolean(userAnswer) === actualCorrectAnswer;
-    }
-
-    if (Array.isArray(actualCorrectAnswer)) {
-      if (!Array.isArray(userAnswer)) return false;
-      return JSON.stringify(userAnswer.sort()) === JSON.stringify(actualCorrectAnswer.sort());
-    }
-
-    return JSON.stringify(userAnswer) === JSON.stringify(actualCorrectAnswer);
+  private isAnswerCorrect(userAnswer: any, correctAnswer: any, options?: any): boolean {
+    return isAnswerCorrect(correctAnswer, userAnswer, options);
   }
 
   private calculateScore(params: {

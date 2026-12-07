@@ -5,6 +5,7 @@ import { config } from '@/config/environment';
 import { logger } from '@/config/logger';
 import { RequestWithCorrelation } from '@/types/common';
 import { rateLimitResponse, internalServerErrorResponse } from '@/utils/response';
+import { HttpError } from '@/utils/httpError';
 
 // Correlation ID middleware for request tracing
 export function correlationId(
@@ -195,6 +196,22 @@ export function errorHandler(
     return next(error);
   }
 
+  // Malformed / oversized request bodies are client errors, not server errors
+  const bodyError = error as Error & { type?: string; status?: number };
+  if (bodyError.type === 'entity.parse.failed' || bodyError.type === 'entity.too.large') {
+    const tooLarge = bodyError.type === 'entity.too.large';
+    res.status(tooLarge ? 413 : 400).json({
+      success: false,
+      error: {
+        code: tooLarge ? 'PAYLOAD_TOO_LARGE' : 'INVALID_JSON',
+        message: tooLarge ? 'Request body is too large' : 'Request body is not valid JSON',
+      },
+      timestamp: new Date().toISOString(),
+      correlationId: req.correlationId,
+    });
+    return;
+  }
+
   // Handle specific error types
   if (error.name === 'ValidationError') {
     res.status(422).json({
@@ -216,6 +233,30 @@ export function errorHandler(
       error: {
         code: 'REQUEST_TOO_LARGE',
         message: 'Request payload too large',
+      },
+      timestamp: new Date().toISOString(),
+      correlationId: req.correlationId,
+    });
+    return;
+  }
+
+  if (error instanceof HttpError) {
+    res.status(error.statusCode).json({
+      success: false,
+      error: { code: error.code, message: error.message },
+      timestamp: new Date().toISOString(),
+      correlationId: req.correlationId,
+    });
+    return;
+  }
+
+  // Duplicate / conflicting write (P2002 unique, P2034 write conflict), e.g. the same answer submitted twice: client error, not a server fault
+  if (error.name === 'PrismaClientKnownRequestError' && ['P2002', 'P2034'].includes((error as any).code)) {
+    res.status(409).json({
+      success: false,
+      error: {
+        code: 'DUPLICATE_REQUEST',
+        message: 'This action was already recorded',
       },
       timestamp: new Date().toISOString(),
       correlationId: req.correlationId,

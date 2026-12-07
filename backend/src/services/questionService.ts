@@ -152,12 +152,6 @@ export class QuestionService {
             id: true,
             username: true
           }
-        },
-        usage: {
-          orderBy: {
-            lastUsed: 'desc'
-          },
-          take: 1
         }
       }
     });
@@ -392,12 +386,6 @@ export class QuestionService {
                 id: true,
                 username: true
               }
-            },
-            usage: {
-              orderBy: {
-                lastUsed: 'desc'
-              },
-              take: 1
             }
           }
         }),
@@ -572,7 +560,7 @@ export class QuestionService {
     try {
       await this.prisma.$transaction(async (tx) => {
         // Create categories first if provided
-        const categoryMap = new Map<string, number>();
+        const categoryMap = new Map<string, string>();
         
         if (importData.categories?.length) {
           for (const categoryData of importData.categories) {
@@ -605,7 +593,7 @@ export class QuestionService {
         for (const questionData of importData.questions) {
           try {
             // Resolve category IDs from names
-            const categoryIds: number[] = [];
+            const categoryIds: string[] = [];
             if (questionData.categoryNames?.length) {
               for (const categoryName of questionData.categoryNames) {
                 const categoryId = categoryMap.get(categoryName);
@@ -676,7 +664,7 @@ export class QuestionService {
   }
 
   // Export questions
-  async exportQuestions(categoryIds?: number[], userId?: string): Promise<QuestionExportData> {
+  async exportQuestions(categoryIds?: string[], userId?: string): Promise<QuestionExportData> {
     try {
       const where: Prisma.QuestionWhereInput = {
         isActive: true,
@@ -734,7 +722,7 @@ export class QuestionService {
   }
 
   // Get question statistics
-  async getQuestionStatistics(categoryIds?: number[]) {
+  async getQuestionStatistics(categoryIds?: string[]) {
     try {
       const where: Prisma.QuestionWhereInput = {
         isActive: true,
@@ -768,18 +756,10 @@ export class QuestionService {
           where,
           _count: true
         }),
-        this.prisma.$queryRaw<Array<{ tag: string; count: number }>>`
-          SELECT unnest(tags) as tag, COUNT(*) as count
-          FROM questions
-          WHERE is_active = true
-          ${categoryIds?.length ? Prisma.sql`AND id IN (
-            SELECT question_id FROM question_categories 
-            WHERE category_id IN (${Prisma.join(categoryIds)})
-          )` : Prisma.empty}
-          GROUP BY tag
-          ORDER BY count DESC
-          LIMIT 20
-        `
+        this.prisma.question.findMany({
+          where,
+          select: { tags: true }
+        })
       ]);
 
       return {
@@ -794,10 +774,7 @@ export class QuestionService {
           type: t.questionType,
           count: t._count
         })),
-        popularTags: tagStats.map(t => ({
-          tag: t.tag,
-          count: Number(t.count)
-        }))
+        popularTags: this.countTags(tagStats)
       };
     } catch (error) {
       logger.error('Failed to get question statistics', {
@@ -809,9 +786,18 @@ export class QuestionService {
   }
 
   // Private helper methods
+  private countTags(rows: Array<{ tags: string[] }>): Array<{ tag: string; count: number }> {
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      for (const tag of row.tags) counts.set(tag, (counts.get(tag) || 0) + 1);
+    }
+    return [...counts.entries()]
+      .map(([tag, count]) => ({ tag, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 20);
+  }
+
   private formatQuestionResponse(question: QuestionWithRelations, includeCorrectAnswer: boolean = false): QuestionResponse {
-    const usage = question.usage[0];
-    
     return {
       id: question.id,
       questionText: question.questionText,
@@ -840,13 +826,6 @@ export class QuestionService {
       lastModifiedBy: question.lastModifiedBy ? {
         id: question.lastModifiedBy.id,
         username: question.lastModifiedBy.username
-      } : undefined,
-      usage: usage ? {
-        timesUsed: usage.timesUsed,
-        timesCorrect: usage.timesCorrect,
-        successRate: usage.timesUsed > 0 ? (usage.timesCorrect / usage.timesUsed) * 100 : 0,
-        averageTime: usage.averageTime || undefined,
-        lastUsed: usage.lastUsed || undefined
       } : undefined
     };
   }

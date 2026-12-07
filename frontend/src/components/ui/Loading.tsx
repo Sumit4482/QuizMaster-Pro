@@ -33,7 +33,7 @@ export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
   };
 
   const colorClasses = {
-    primary: 'text-primary-600',
+    primary: 'text-volt-400',
     secondary: 'text-secondary-600',
     white: 'text-white',
   };
@@ -81,9 +81,9 @@ export const LoadingDots: React.FC<LoadingDotsProps> = ({
   };
 
   const colorClasses = {
-    primary: 'bg-primary-600',
+    primary: 'bg-volt-400',
     secondary: 'bg-secondary-600',
-    white: 'bg-white',
+    white: 'bg-ink-900',
   };
 
   return (
@@ -144,7 +144,7 @@ export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
         <div
           className={clsx(
             'absolute inset-0 z-50 flex items-center justify-center',
-            'bg-white/80 dark:bg-secondary-900/80',
+            'bg-ink-900/80 dark:bg-secondary-900/80',
             {
               'backdrop-blur-sm': blur,
             }
@@ -167,7 +167,7 @@ export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
 export const LoadingPage: React.FC<{ message?: string }> = ({ message = 'Loading...' }) => {
   return (
     <div
-      className="flex min-h-screen items-center justify-center bg-white dark:bg-secondary-900"
+      className="flex min-h-screen items-center justify-center bg-ink-900 dark:bg-secondary-900"
       role="status"
       aria-label={message}
     >

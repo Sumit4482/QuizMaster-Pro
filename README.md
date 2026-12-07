@@ -3,40 +3,65 @@
 
 ## 🚀 Quick Start
 
-### Prerequisites
-- Node.js 20+ LTS
-- Docker & Docker Compose
-- Git
+**Stack:** Next.js 14 · Express + Socket.IO · Prisma on **MongoDB** · Redis (optional, caching)
 
-### Development Setup
+### Option A: Docker
 ```bash
-# Clone the repository
-git clone <repository-url>
-cd QuizMaster-Pro
+docker compose up --build
+```
+Frontend on http://localhost:3000, API on http://localhost:3001 (Swagger at `/api-docs`). The backend container
+syncs the schema to MongoDB on start. Seed demo data once:
+```bash
+docker compose exec backend npx prisma db seed
+```
 
-# Start the development environment
-docker-compose up -d
+### Option B: Local
+Prerequisites: Node 20+, MongoDB 6+ (as a single-node replica set), Redis (optional).
+```bash
+# MongoDB as a replica set (one-time init)
+mongod --replSet rs0 --dbpath ./.data/mongo &
+mongosh --eval 'rs.initiate()'
 
-# Install dependencies
-cd backend && npm install
-cd ../frontend && npm install
+# Backend
+cd backend
+cp .env.example .env        # adjust DATABASE_URL if needed
+npm install
+npm run db:push             # create collections and indexes
+npm run db:seed             # demo users, categories, questions
+npm run dev                 # http://localhost:3001
 
-# Run database migrations
-cd backend && npm run db:migrate
+# Frontend (second terminal)
+cd frontend
+npm install
+npm run dev                 # http://localhost:3000
+```
 
-# Start development servers
-npm run dev
+### Demo accounts (from the seed)
+| Role   | Email                   | Password    |
+|--------|-------------------------|-------------|
+| Admin  | admin@quizmaster.pro    | Admin123!   |
+| Host   | host@quizmaster.pro     | Host123!    |
+| Player | player@quizmaster.pro   | Player123!  |
+
+### AI question generation (optional)
+Set `GOOGLE_API_KEY` in `backend/.env` (or as an environment variable for Docker). Without it the AI endpoint
+returns a clear "not configured" error and everything else works.
+
+### Tests
+```bash
+cd backend && npm run test:unit
 ```
 
 ## 🏗️ Project Structure
 
 ```
 QuizMaster-Pro/
-├── backend/              # Node.js + Express + TypeScript API
-├── frontend/             # Next.js 14 + TypeScript frontend
-├── screenshots/             # UI screenshots
-├── docker-compose.yml    # Development environment
-└── README.md             # This file
+├── backend/              # Express + Socket.IO + Prisma (MongoDB), TypeScript
+│   ├── prisma/           # schema.prisma + seed.ts
+│   └── src/              # routes, controllers, services, sockets, utils
+├── frontend/             # Next.js 14 + Tailwind + Zustand
+├── screenshots/          # UI screenshots
+└── docker-compose.yml    # MongoDB (replica set) + Redis + backend + frontend
 ```
 
 ## 📸 Screenshots

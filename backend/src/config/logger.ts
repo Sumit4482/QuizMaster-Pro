@@ -29,10 +29,9 @@ const logFormat = winston.format.combine(
 
 // Console transport with colors for development
 const consoleTransport = new winston.transports.Console({
-  format: winston.format.combine(
-    winston.format.colorize(),
-    logFormat
-  ),
+  format: config.NODE_ENV === 'production'
+    ? logFormat
+    : winston.format.combine(winston.format.colorize(), logFormat),
 });
 
 // File transports for production
@@ -52,20 +51,20 @@ export const logger = winston.createLogger({
   level: config.LOG_LEVEL,
   format: logFormat,
   transports: [
-    // Always log to console in development
-    ...(config.NODE_ENV === 'development' ? [consoleTransport] : []),
+    // Always log to console (containers collect stdout)
+    ...(config.NODE_ENV !== 'test' ? [consoleTransport] : []),
     // Log to files in production
     ...(config.NODE_ENV === 'production' ? [errorFileTransport, combinedFileTransport] : []),
   ],
   // Handle uncaught exceptions
   exceptionHandlers: [
     new winston.transports.File({ filename: 'logs/exceptions.log' }),
-    ...(config.NODE_ENV === 'development' ? [consoleTransport] : []),
+    ...(config.NODE_ENV !== 'test' ? [consoleTransport] : []),
   ],
   // Handle unhandled rejections
   rejectionHandlers: [
     new winston.transports.File({ filename: 'logs/rejections.log' }),
-    ...(config.NODE_ENV === 'development' ? [consoleTransport] : []),
+    ...(config.NODE_ENV !== 'test' ? [consoleTransport] : []),
   ],
 });
 

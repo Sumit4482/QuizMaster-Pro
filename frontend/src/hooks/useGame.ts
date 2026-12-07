@@ -68,13 +68,24 @@ export function useGame(): UseGameResult {
   const pingTimerRef = useRef<NodeJS.Timeout | null>(null);
   
   // Question timer with reduced update frequency
-  const startQuestionTimer = useCallback((duration: number) => {
+  // `timing` carries the server's authoritative deadline. useGame runs in more than one component, and each
+  // instance used to start its own clock from "now", so the shared timer value flickered between them.
+  const startQuestionTimer = useCallback((duration: number, timing?: { endsAt?: string | number | Date; serverTime?: string | number | Date }) => {
     if (questionTimerRef.current) {
       clearInterval(questionTimerRef.current);
     }
     
     const startTime = Date.now();
-    const endTime = startTime + duration;
+    let endTime = startTime + duration;
+    const serverEnd = timing?.endsAt ? new Date(timing.endsAt).getTime() : NaN;
+    const serverNow = timing?.serverTime ? new Date(timing.serverTime).getTime() : NaN;
+    if (Number.isFinite(serverEnd) && Number.isFinite(serverNow)) {
+      // Remaining time as the server sees it, applied to the local clock (absorbs clock skew)
+      const remainingAtReceipt = serverEnd - serverNow;
+      if (remainingAtReceipt > 0 && remainingAtReceipt <= duration * 2) {
+        endTime = startTime + remainingAtReceipt;
+      }
+    }
     
     questionTimerRef.current = setInterval(() => {
       const now = Date.now();
@@ -209,7 +220,6 @@ export function useGame(): UseGameResult {
       });
       
       console.log('⏰ Game will wait for first question to start...');
-      toast.success('Game started! Waiting for questions...');
       
     } catch (error) {
       console.error('❌ Error handling game started event:', error);
@@ -226,7 +236,6 @@ export function useGame(): UseGameResult {
     };
     
     gameActions.addPlayer(player);
-    toast.success(`${player.username} joined the game!`);
   }, [gameActions]);
   
   const handleGamePlayerLeft = useCallback((data: any) => {
@@ -251,7 +260,8 @@ export function useGame(): UseGameResult {
     console.log('🎯 Question started event received:', data);
     
     // Only process if we don't already have this question to prevent duplicates
-    if (gameStore.currentQuestion?.id === data.questionData?.id) {
+    // Read fresh store state: the closure copy can be stale when the broadcast + game event arrive back to back
+    if (useGameStore.getState().currentQuestion?.id === data.questionData?.id) {
       console.log('⏭️ Skipping duplicate question start event');
       return;
     }
@@ -259,7 +269,7 @@ export function useGame(): UseGameResult {
     const question: GameQuestion = {
       ...data.questionData,
       answeredCount: 0,
-      totalPlayers: gameStore.currentGame?.playerCount || 1
+      totalPlayers: data.questionData?.totalPlayers || gameStore.currentGame?.playerCount || 1
     };
     
     gameActions.setCurrentQuestion(question);
@@ -270,10 +280,9 @@ export function useGame(): UseGameResult {
     
     // Start question timer
     const timeLimit = data.timeLimit || 30;
-    startQuestionTimer(timeLimit * 1000);
+    startQuestionTimer(timeLimit * 1000, data);
     
     console.log('✅ Question started from game event, timer started');
-    toast.success(`Question ${(data.questionIndex || 0) + 1} started!`);
   }, [gameActions, gameStore.currentGame, gameStore.currentQuestion, startQuestionTimer]);
   
   const handleQuestionEnded = useCallback((data: QuestionResult) => {
@@ -288,7 +297,6 @@ export function useGame(): UseGameResult {
     gameActions.showQuestionResult(data);
     gameActions.updateGameStatus('QUESTION_BREAK');
     
-    toast.success('Question ended! Reviewing results...');
   }, [gameActions]);
   
   const handlePlayerAnswered = useCallback((data: any) => {
@@ -296,12 +304,10 @@ export function useGame(): UseGameResult {
     
     // Update the current question's answered count
     if (gameStore.currentQuestion) {
-      const updatedQuestion = {
-        ...gameStore.currentQuestion,
+      gameActions.patchCurrentQuestion({
         answeredCount: data.answeredCount || gameStore.currentQuestion.answeredCount + 1,
         totalPlayers: data.totalPlayers || gameStore.currentQuestion.totalPlayers
-      };
-      gameActions.setCurrentQuestion(updatedQuestion);
+      });
     }
     
     // Update leaderboard if provided in the data
@@ -310,7 +316,6 @@ export function useGame(): UseGameResult {
       gameActions.updateLeaderboard(data.leaderboard);
     }
     
-    toast.success(`${data.username} answered!`);
   }, [gameActions, gameStore.currentQuestion]);
   
   const handleLeaderboardUpdated = useCallback((data: { leaderboard: LeaderboardEntry[] }) => {
@@ -396,12 +401,10 @@ export function useGame(): UseGameResult {
     if (data.answeredCount !== undefined && 
         gameStore.currentQuestion &&
         data.answeredCount !== gameStore.currentQuestion.answeredCount) {
-      const updatedQuestion = {
-        ...gameStore.currentQuestion,
+      gameActions.patchCurrentQuestion({
         answeredCount: data.answeredCount,
         totalPlayers: data.totalPlayers || gameStore.currentQuestion.totalPlayers
-      };
-      gameActions.setCurrentQuestion(updatedQuestion);
+      });
     }
     
     // Update leaderboard if provided
@@ -433,11 +436,12 @@ export function useGame(): UseGameResult {
     
     try {
       // Process the question immediately
-      if (data.questionData) {
+      const isDuplicate = useGameStore.getState().currentQuestion?.id === data.questionData?.id;
+      if (data.questionData && !isDuplicate) {
         const question: GameQuestion = {
           ...data.questionData,
           answeredCount: 0,
-          totalPlayers: gameStore.currentGame?.playerCount || 1
+          totalPlayers: data.questionData?.totalPlayers || gameStore.currentGame?.playerCount || 1
         };
         
         console.log('📝 Setting question from broadcast:', question);
@@ -449,10 +453,9 @@ export function useGame(): UseGameResult {
         
         // Start question timer
         const timeLimit = data.timeLimit || 30;
-        startQuestionTimer(timeLimit * 1000);
+        startQuestionTimer(timeLimit * 1000, data);
         
         console.log('✅ Question processed, timer started');
-        toast.success(`Question ${(data.questionIndex || 0) + 1} started!`);
       }
       
       // Send acknowledgment back to server
@@ -671,7 +674,6 @@ export function useGame(): UseGameResult {
         });
       });
       
-      toast.success('Game started successfully!');
     } catch (error: any) {
       console.error('❌ Start game error:', error);
       gameActions.setError(error.message);
@@ -701,7 +703,6 @@ export function useGame(): UseGameResult {
         });
       });
       
-      toast.success('Joined game successfully!');
     } catch (error: any) {
       console.error('Join game error:', error);
       gameActions.setError(error.message);
@@ -732,7 +733,6 @@ export function useGame(): UseGameResult {
       // Clear game state
       gameActions.clearGame();
       
-      toast.success('Left game successfully');
     } catch (error: any) {
       console.error('Leave game error:', error);
       gameActions.setError(error.message);
@@ -788,7 +788,6 @@ export function useGame(): UseGameResult {
         });
       });
       
-      toast.success('Answer submitted!');
     } catch (error: any) {
       console.error('❌ Submit answer error:', error);
       // Reset hasAnswered on error so user can retry
@@ -1026,9 +1025,17 @@ export function useGame(): UseGameResult {
         };
         
         gameActions.setGameState(gameState);
+
+        // Restore the running question's timer + answer lock after a refresh / reconnect
+        const remainingMs = Number(gameStateData.questionTimeRemainingMs) || 0;
+        if (gameStateData.currentQuestion && remainingMs > 0 && gameStateData.status === 'IN_PROGRESS') {
+          gameActions.setQuestionTime(remainingMs);
+          gameActions.setHasAnswered(!!gameStateData.hasAnswered);
+          startQuestionTimer(remainingMs);
+        }
       }
     });
-  }, [socket, gameActions]);
+  }, [socket, gameActions, startQuestionTimer]);
   
   // Set up socket listeners
   useEffect(() => {

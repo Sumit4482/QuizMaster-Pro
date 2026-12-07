@@ -9,9 +9,7 @@ declare global {
 
 // Prisma client singleton
 export const prisma = global.__prisma || new PrismaClient({
-  log: config.NODE_ENV === 'development' 
-    ? ['query', 'info', 'warn', 'error']
-    : ['error'],
+  log: config.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
   errorFormat: 'pretty',
 });
 
@@ -23,7 +21,7 @@ if (config.NODE_ENV === 'development') {
 // Database connection health check
 export async function checkDatabaseConnection(): Promise<boolean> {
   try {
-    await prisma.$queryRaw`SELECT 1`;
+    await prisma.$runCommandRaw({ ping: 1 });
     return true;
   } catch (error) {
     console.error('Database connection failed:', error);

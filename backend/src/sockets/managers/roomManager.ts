@@ -189,8 +189,8 @@ class RoomManager extends EventEmitter {
       throw new SocketError('ROOM_FULL', 'Room is full. Please try another room.');
     }
 
-    // Check password for private rooms
-    if (room.isPrivate && room.password) {
+    // Check password for private rooms (the creator / existing participants are already in: no password needed)
+    if (room.isPrivate && room.password && !existingParticipant) {
       if (!payload.password) {
         throw new SocketError('PASSWORD_REQUIRED', 'This room requires a password.');
       }
@@ -361,6 +361,10 @@ class RoomManager extends EventEmitter {
 
       const participant = room.participants.get(userId);
       if (!participant) continue;
+
+      // The user may already be on a newer socket (page reload / navigation opens the new socket before the
+      // old one's disconnect arrives). Only the socket that currently owns the seat may take it offline.
+      if (participant.socketId && participant.socketId !== socketId) continue;
 
       if (room.settings.allowReconnection) {
         // Mark as offline but keep in room

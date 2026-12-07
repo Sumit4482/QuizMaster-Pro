@@ -25,7 +25,7 @@ export function Skeleton({
   className = '',
   ...props
 }: SkeletonProps) {
-  const baseClasses = 'bg-gray-200 dark:bg-gray-700';
+  const baseClasses = 'bg-ink-700 dark:bg-gray-700';
   const variantClasses = {
     text: 'rounded',
     circular: 'rounded-full',
@@ -56,7 +56,7 @@ export function Skeleton({
 // Card Skeleton
 export function CardSkeleton({ className = '' }: BaseLoadingProps) {
   return (
-    <div className={`bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6 ${className}`}>
+    <div className={`bg-ink-900 dark:bg-gray-800 rounded-lg shadow-sm border border-white/10 dark:border-gray-700 p-6 ${className}`}>
       <div className="flex items-center space-x-4 mb-4">
         <Skeleton variant="circular" width={48} height={48} />
         <div className="flex-1">
@@ -79,9 +79,9 @@ interface TableSkeletonProps extends BaseLoadingProps {
 
 export function TableSkeleton({ rows = 5, columns = 4, className = '' }: TableSkeletonProps) {
   return (
-    <div className={`bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden ${className}`}>
+    <div className={`bg-ink-900 dark:bg-gray-800 rounded-lg shadow-sm border border-white/10 dark:border-gray-700 overflow-hidden ${className}`}>
       {/* Header */}
-      <div className="border-b border-gray-200 dark:border-gray-700 p-4">
+      <div className="border-b border-white/10 dark:border-gray-700 p-4">
         <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}>
           {Array.from({ length: columns }).map((_, i) => (
             <Skeleton key={i} height={20} />
@@ -91,7 +91,7 @@ export function TableSkeleton({ rows = 5, columns = 4, className = '' }: TableSk
       
       {/* Rows */}
       {Array.from({ length: rows }).map((_, rowIndex) => (
-        <div key={rowIndex} className="border-b border-gray-100 dark:border-gray-700 p-4 last:border-b-0">
+        <div key={rowIndex} className="border-b border-white/10 dark:border-gray-700 p-4 last:border-b-0">
           <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}>
             {Array.from({ length: columns }).map((_, colIndex) => (
               <Skeleton key={colIndex} height={16} />
@@ -140,17 +140,17 @@ export function ProgressiveLoading({
   if (error) {
     return (
       <div className={`text-center p-8 ${className}`}>
-        <div className="text-red-500 mb-4">
+        <div className="text-error-400 mb-4">
           <svg className="w-12 h-12 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
           </svg>
         </div>
-        <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">Loading Failed</h3>
-        <p className="text-gray-600 dark:text-gray-300 mb-4">{error}</p>
+        <h3 className="text-lg font-medium text-ink-50 dark:text-white mb-2">Loading Failed</h3>
+        <p className="text-ink-300 dark:text-gray-300 mb-4">{error}</p>
         {onRetry && (
           <button
             onClick={onRetry}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors"
+            className="px-4 py-2 bg-volt-400 hover:bg-volt-400 text-ink-950 rounded-md transition-colors"
           >
             Try Again
           </button>
@@ -163,9 +163,9 @@ export function ProgressiveLoading({
     <div className={`text-center p-8 ${className}`}>
       <div className="max-w-md mx-auto">
         {/* Progress bar */}
-        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2 mb-6">
+        <div className="w-full bg-ink-700 dark:bg-gray-700 rounded-full h-2 mb-6">
           <motion.div
-            className="bg-blue-600 h-2 rounded-full"
+            className="bg-volt-400 h-2 rounded-full"
             initial={{ width: 0 }}
             animate={{ width: `${((displayedStage + 1) / stages.length) * 100}%` }}
             transition={{ duration: 0.5, ease: 'easeOut' }}
@@ -182,11 +182,11 @@ export function ProgressiveLoading({
             transition={{ duration: 0.3 }}
           >
             {stages[displayedStage]?.icon && (
-              <div className="text-blue-600 mb-3">
+              <div className="text-volt-400 mb-3">
                 {stages[displayedStage].icon}
               </div>
             )}
-            <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
+            <h3 className="text-lg font-medium text-ink-50 dark:text-white mb-2">
               {stages[displayedStage]?.label || 'Loading...'}
             </h3>
             <div className="flex justify-center">
@@ -200,12 +200,12 @@ export function ProgressiveLoading({
           {stages.map((stage, index) => (
             <div key={index} className="flex items-center mb-2">
               <div className={`w-2 h-2 rounded-full mr-3 flex-shrink-0 ${
-                index <= displayedStage ? 'bg-blue-600' : 'bg-gray-300 dark:bg-gray-600'
+                index <= displayedStage ? 'bg-volt-400' : 'bg-ink-700 dark:bg-gray-600'
               }`} />
               <span className={`text-sm ${
                 index <= displayedStage 
-                  ? 'text-gray-900 dark:text-white' 
-                  : 'text-gray-500 dark:text-gray-400'
+                  ? 'text-ink-50 dark:text-white' 
+                  : 'text-ink-400 dark:text-gray-400'
               }`}>
                 {stage.label}
               </span>
@@ -296,7 +296,7 @@ export function SmartLoading({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         </div>
-        <p className="text-sm text-gray-600 dark:text-gray-300">
+        <p className="text-sm text-ink-300 dark:text-gray-300">
           This is taking longer than expected...
         </p>
       </div>
@@ -342,8 +342,8 @@ export function LoadingSpinner({
   };
 
   const variantClasses = {
-    primary: 'text-blue-600',
-    secondary: 'text-gray-600',
+    primary: 'text-volt-400',
+    secondary: 'text-ink-300',
     white: 'text-white'
   };
 
@@ -379,7 +379,7 @@ export function LoadingSpinner({
         <motion.p
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          className="mt-2 text-sm text-gray-600 dark:text-gray-300"
+          className="mt-2 text-sm text-ink-300 dark:text-gray-300"
         >
           {text}
         </motion.p>
@@ -425,9 +425,9 @@ export function LoadingButton({
   const baseClasses = 'inline-flex items-center justify-center font-medium rounded-md transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2';
   
   const variantClasses = {
-    primary: 'bg-blue-600 hover:bg-blue-700 text-white focus:ring-blue-500',
-    secondary: 'bg-gray-200 hover:bg-gray-300 text-gray-900 focus:ring-gray-500',
-    danger: 'bg-red-600 hover:bg-red-700 text-white focus:ring-red-500',
+    primary: 'bg-volt-400 hover:bg-volt-400 text-ink-950 focus:ring-blue-500',
+    secondary: 'bg-ink-700 hover:bg-ink-700 text-ink-50 focus:ring-white/10',
+    danger: 'bg-error-500 hover:bg-error-500 text-ink-950 focus:ring-red-500',
   };
 
   const sizeClasses = {

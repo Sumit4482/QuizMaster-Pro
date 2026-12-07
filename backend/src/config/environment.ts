@@ -12,7 +12,7 @@ export const config = {
   CORS_ORIGIN: process.env.CORS_ORIGIN || 'http://localhost:3000',
   
   // Database
-  DATABASE_URL: process.env.DATABASE_URL || 'postgresql://quizmaster:development_password@localhost:5432/quizmaster',
+  DATABASE_URL: process.env.DATABASE_URL || 'mongodb://127.0.0.1:27018/quizmaster?replicaSet=rs0&directConnection=true',
   
   // Redis
   REDIS_URL: process.env.REDIS_URL || 'redis://localhost:6379',
@@ -35,7 +35,7 @@ export const config = {
   },
   
   // Logging
-  LOG_LEVEL: process.env.LOG_LEVEL || 'debug',
+  LOG_LEVEL: process.env.LOG_LEVEL || (process.env.NODE_ENV === 'production' ? 'info' : 'debug'),
   
   // Email (Future use)
   EMAIL: {
@@ -54,7 +54,7 @@ export const config = {
     HUGGINGFACE_API_KEY: process.env.HUGGINGFACE_API_KEY,
     
     // Model Configuration
-    DEFAULT_MODEL: process.env.AI_DEFAULT_MODEL || 'gpt-3.5-turbo',
+    DEFAULT_MODEL: process.env.AI_DEFAULT_MODEL || 'gemini-2.0-flash',
     FALLBACK_MODEL: process.env.AI_FALLBACK_MODEL || 'llama2',
     
     // Usage Limits & Cost Management
@@ -106,6 +106,12 @@ export function validateEnvironment(): void {
     }
     if (config.JWT.REFRESH_SECRET.length < 32) {
       throw new Error('JWT_REFRESH_SECRET must be at least 32 characters long in production');
+    }
+    if (/development|change_in_production/i.test(config.JWT.SECRET) || /development|change_in_production/i.test(config.JWT.REFRESH_SECRET)) {
+      throw new Error('Default development JWT secrets must not be used in production');
+    }
+    if (config.JWT.SECRET === config.JWT.REFRESH_SECRET) {
+      throw new Error('JWT_SECRET and JWT_REFRESH_SECRET must be different in production');
     }
   }
 }

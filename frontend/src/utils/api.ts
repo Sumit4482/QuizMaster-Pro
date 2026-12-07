@@ -48,6 +48,8 @@ export const clearTokens = (): void => {
   }
 };
 
+let refreshInFlight: Promise<AxiosResponse> | null = null;
+
 // Request interceptor to add auth token
 apiClient.interceptors.request.use(
   (config) => {
@@ -78,17 +80,23 @@ apiClient.interceptors.response.use(
     const originalRequest = error.config;
     
     // Handle 401 Unauthorized errors
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    // Credential failures from /auth/* are real answers (wrong password etc.), not an expired session
+    const isAuthRequest = typeof originalRequest?.url === 'string' && /\/auth\/(login|register|refresh|forgot-password|reset-password)/.test(originalRequest.url);
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isAuthRequest) {
       originalRequest._retry = true;
       
       const { refreshToken: refresh } = getTokens();
       
       if (refresh) {
         try {
-          // Attempt to refresh the token
-          const response = await axios.post(`${API_BASE_URL}/api/auth/refresh`, {
-            refreshToken: refresh,
-          });
+          // Attempt to refresh the token. One shared call: the server rotates the access-token jti on every
+          // refresh, so parallel refreshes would invalidate each other's new token.
+          if (!refreshInFlight) {
+            refreshInFlight = axios
+              .post(`${API_BASE_URL}/api/auth/refresh`, { refreshToken: refresh })
+              .finally(() => { refreshInFlight = null; });
+          }
+          const response = await refreshInFlight;
           
           if (response.data.success) {
             const newAccessToken = response.data.data.accessToken;
@@ -101,7 +109,7 @@ apiClient.interceptors.response.use(
         } catch (refreshError) {
           // Refresh failed, redirect to login
           clearTokens();
-          if (typeof window !== 'undefined') {
+          if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/auth')) {
             // Use window.location.replace to avoid page refresh history
             window.location.replace('/auth/login');
           }
@@ -110,7 +118,7 @@ apiClient.interceptors.response.use(
       } else {
         // No refresh token, redirect to login
         clearTokens();
-        if (typeof window !== 'undefined') {
+        if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/auth')) {
           // Use window.location.replace to avoid page refresh history
           window.location.replace('/auth/login');
         }

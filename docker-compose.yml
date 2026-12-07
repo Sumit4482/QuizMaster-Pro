@@ -1,21 +1,21 @@
 services:
-  # PostgreSQL Database
-  postgres:
-    image: postgres:15-alpine
-    container_name: quizmaster-postgres
-    environment:
-      POSTGRES_DB: quizmaster
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: development_password_change_in_production
+  # MongoDB (single-node replica set; Prisma needs a replica set for transactions)
+  mongo:
+    image: mongo:7
+    container_name: quizmaster-mongo
+    command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
     ports:
-      - "5432:5432"
+      - "27017:27017"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - mongo_data:/data/db
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d quizmaster"]
+      test: >
+        echo "try { rs.status() } catch (err) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}) }" |
+        mongosh --port 27017 --quiet
       interval: 10s
-      timeout: 5s
-      retries: 5
+      timeout: 10s
+      retries: 10
+      start_period: 15s
     networks:
       - quizmaster-network
 
@@ -45,22 +45,18 @@ services:
       - "3001:3001"
     environment:
       NODE_ENV: development
-      DATABASE_URL: postgresql://postgres:development_password_change_in_production@postgres:5432/quizmaster
+      DATABASE_URL: mongodb://mongo:27017/quizmaster?replicaSet=rs0
       REDIS_URL: redis://redis:6379
       JWT_SECRET: development_jwt_secret_change_in_production_256_bit_minimum
       JWT_REFRESH_SECRET: development_refresh_secret_change_in_production_256_bit_minimum
       PORT: 3001
       CORS_ORIGIN: http://localhost:3000
       # AI SERVICE CONFIGURATION
-      GOOGLE_API_KEY: AIzaSyB7O_pCoXdzsMAytdUssXNuK0ApF-3PIXg
-      AI_DEFAULT_MODEL: gemini-1.5-flash
-      AI_FALLBACK_MODEL: gemini-1.5-flash
-      AI_DAILY_USAGE_LIMIT: 100
-      AI_MAX_QUESTIONS_PER_BATCH: 3
-      AI_MIN_QUALITY_SCORE: 0.6
-      AI_RATE_LIMIT_RPM: 50
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      AI_DEFAULT_MODEL: ${AI_DEFAULT_MODEL:-gemini-2.0-flash}
+            AI_MAX_QUESTIONS_PER_BATCH: 10
     depends_on:
-      postgres:
+      mongo:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -113,8 +109,8 @@ services:
           path: ./frontend/package.json
 
 volumes:
-  postgres_data:
-    name: quizmaster_postgres_data
+  mongo_data:
+    name: quizmaster_mongo_data
   redis_data:
     name: quizmaster_redis_data
 

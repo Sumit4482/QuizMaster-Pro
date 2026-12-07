@@ -12,7 +12,7 @@ export interface QuizConfiguration {
   totalQuestions: number;
   timePerQuestion?: number; // seconds
   totalTimeLimit?: number; // seconds
-  categoryIds: number[];
+  categoryIds: string[];
   difficultyLevels: DifficultyLevel[];
   questionTypes: QuestionType[];
   shuffleQuestions: boolean;
@@ -32,7 +32,7 @@ export interface QuizSessionResponse {
   totalQuestions: number;
   timePerQuestion?: number;
   totalTimeLimit?: number;
-  categoryIds: number[];
+  categoryIds: string[];
   difficultyLevels: DifficultyLevel[];
   questionTypes: QuestionType[];
   shuffleQuestions: boolean;
@@ -67,7 +67,7 @@ export interface QuizSessionSummary {
 
 // Category types for quiz selection
 export interface QuizCategory {
-  id: number;
+  id: string;
   name: string;
   slug: string;
   description?: string;
@@ -88,7 +88,7 @@ export interface QuizQuestion {
   estimatedTime: number;
   points: number;
   categories: Array<{
-    id: number;
+    id: string;
     name: string;
     slug: string;
   }>;
@@ -181,7 +181,7 @@ export interface DetailedQuizResult extends QuizResultSummary {
 }
 
 export interface CategoryPerformance {
-  categoryId: number;
+  categoryId: string;
   categoryName: string;
   questionsTotal: number;
   questionsCorrect: number;
@@ -251,7 +251,7 @@ export interface UserStatisticsResponse {
 }
 
 export interface CategoryStrength {
-  categoryId: number;
+  categoryId: string;
   categoryName: string;
   accuracyRate: number;
   averageScore: number;
@@ -265,7 +265,7 @@ export interface QuizSetupFormData {
   totalQuestions: number;
   timePerQuestion?: number;
   totalTimeLimit?: number;
-  selectedCategories: number[];
+  selectedCategories: string[];
   selectedDifficulties: DifficultyLevel[];
   selectedQuestionTypes: QuestionType[];
   shuffleQuestions: boolean;

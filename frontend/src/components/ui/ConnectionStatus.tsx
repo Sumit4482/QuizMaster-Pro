@@ -26,8 +26,8 @@ export function ConnectionStatus({
     if (isConnected) {
       return {
         icon: CheckCircleIcon,
-        color: 'text-green-500',
-        bgColor: 'bg-green-500',
+        color: 'text-success-400',
+        bgColor: 'bg-success-400',
         text: latency ? `Connected (${latency}ms)` : 'Connected',
         pulse: false
       };
@@ -36,8 +36,8 @@ export function ConnectionStatus({
     if (isReconnecting) {
       return {
         icon: ArrowPathIcon,
-        color: 'text-yellow-500',
-        bgColor: 'bg-yellow-500',
+        color: 'text-warning-300',
+        bgColor: 'bg-warning-300',
         text: `Reconnecting... (${reconnectAttempts})`,
         pulse: true
       };
@@ -46,8 +46,8 @@ export function ConnectionStatus({
     if (isConnecting) {
       return {
         icon: ArrowPathIcon,
-        color: 'text-blue-500',
-        bgColor: 'bg-blue-500',
+        color: 'text-volt-400',
+        bgColor: 'bg-volt-400',
         text: 'Connecting...',
         pulse: true
       };
@@ -55,8 +55,8 @@ export function ConnectionStatus({
     
     return {
       icon: ExclamationCircleIcon,
-      color: 'text-red-500',
-      bgColor: 'bg-red-500',
+      color: 'text-error-400',
+      bgColor: 'bg-error-500',
       text: error || 'Disconnected',
       pulse: false
     };
@@ -77,19 +77,19 @@ export function ConnectionStatus({
       {/* Status Icon and Text */}
       <div className="flex items-center space-x-1">
         <Icon className={`w-4 h-4 ${color} ${pulse ? 'animate-spin' : ''}`} />
-        <span className={`text-sm font-medium ${color}`}>
+        <span className={`font-mono text-xs font-medium uppercase tracking-widest ${color}`}>
           {text}
         </span>
       </div>
 
       {/* Latency Badge */}
       {isConnected && latency && (
-        <div className={`px-2 py-1 rounded-full text-xs font-medium ${
-          latency < 100 
-            ? 'bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-400'
+        <div className={`num rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+          latency < 100
+            ? 'bg-success-400/10 text-success-400'
             : latency < 300
-              ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-400'
-              : 'bg-red-100 text-red-700 dark:bg-red-900/20 dark:text-red-400'
+              ? 'bg-warning-400/10 text-warning-300'
+              : 'bg-error-500/10 text-error-400'
         }`}>
           {latency}ms
         </div>
@@ -107,12 +107,12 @@ export function ConnectionIndicator({
   return (
     <div className={`flex items-center space-x-2 ${className}`}>
       <div className={`w-2 h-2 rounded-full ${
-        isConnected ? 'bg-green-500' : isConnecting ? 'bg-yellow-500 animate-pulse' : 'bg-red-500'
+        isConnected ? 'bg-success-400' : isConnecting ? 'bg-warning-300 animate-pulse' : 'bg-error-500'
       }`} />
-      <span className={`text-sm ${
-        isConnected ? 'text-green-600 dark:text-green-400' : 
-        isConnecting ? 'text-yellow-600 dark:text-yellow-400' : 
-        'text-red-600 dark:text-red-400'
+      <span className={`font-mono text-[11px] uppercase tracking-widest ${
+        isConnected ? 'text-ink-400' :
+        isConnecting ? 'text-warning-300' :
+        'text-error-400'
       }`}>
         {isConnected ? 'Online' : isConnecting ? 'Connecting...' : 'Offline'}
       </span>

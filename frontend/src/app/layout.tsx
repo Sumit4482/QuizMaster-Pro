@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+import { Inter, Bricolage_Grotesque, JetBrains_Mono } from 'next/font/google';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '@/components/providers/AuthProvider';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
@@ -8,11 +8,14 @@ import { ErrorBoundary } from '@/components/providers/ErrorBoundary';
 import { PerformanceProvider } from '@/components/providers/PerformanceProvider';
 import '@/styles/globals.css';
 
-const inter = Inter({ 
+const body = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-body' });
+const display = Bricolage_Grotesque({
   subsets: ['latin'],
   display: 'swap',
-  variable: '--font-inter'
+  variable: '--font-display',
+  axes: ['wdth', 'opsz'],
 });
+const mono = JetBrains_Mono({ subsets: ['latin'], display: 'swap', variable: '--font-mono' });
 
 // Configure viewport separately in Next.js 14+
 export const viewport: Viewport = {
@@ -20,10 +23,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   userScalable: true,
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#0f172a' },
-  ],
+  themeColor: '#0b0b0a',
 };
 
 // Set metadata base for proper Open Graph images
@@ -111,16 +111,13 @@ interface RootLayoutProps {
 
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
-    <html lang="en">
+    <html lang="en" className="dark">
       <head>
         {/* PWA */}
         <link rel="manifest" href="/manifest.json" />
         
-        {/* Preconnect to external domains */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
       </head>
-      <body className={`${inter.variable} font-sans min-h-screen bg-white text-secondary-900 antialiased dark:bg-secondary-950 dark:text-secondary-100`} suppressHydrationWarning>
+      <body className={`${body.variable} ${display.variable} ${mono.variable} grain font-sans min-h-screen bg-ink-950 text-ink-50 antialiased`} suppressHydrationWarning>
         <ErrorBoundary level="page">
           <PerformanceProvider enableReporting={process.env.NODE_ENV === 'production'}>
             <ThemeProvider>
@@ -129,7 +126,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
                   {/* Skip to main content link for accessibility */}
                   <a
                     href="#main-content"
-                    className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-primary-600 focus:px-4 focus:py-2 focus:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+                    className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-volt-400 focus:px-4 focus:py-2 focus:text-ink-950 focus:outline-none"
                   >
                     Skip to main content
                   </a>
@@ -143,34 +140,23 @@ export default function RootLayout({ children }: RootLayoutProps) {
 
                   {/* Global toast notifications */}
                   <Toaster
-                    position="top-right"
+                    position="top-center"
+                    gutter={10}
                     toastOptions={{
-                      duration: 4000,
+                      duration: 3500,
                       style: {
-                        background: 'var(--toast-bg, #ffffff)',
-                        color: 'var(--toast-color, #374151)',
+                        background: '#1d1c1a',
+                        color: '#f6f5f0',
                         fontSize: '14px',
-                        maxWidth: '500px',
+                        fontWeight: 500,
+                        maxWidth: '480px',
+                        borderRadius: '14px',
+                        padding: '12px 16px',
+                        boxShadow: '0 24px 60px -20px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.08)',
                       },
-                      success: {
-                        iconTheme: {
-                          primary: '#10b981',
-                          secondary: '#ffffff',
-                        },
-                      },
-                      error: {
-                        iconTheme: {
-                          primary: '#ef4444',
-                          secondary: '#ffffff',
-                        },
-                        duration: 6000,
-                      },
-                      loading: {
-                        iconTheme: {
-                          primary: '#3b82f6',
-                          secondary: '#ffffff',
-                        },
-                      },
+                      success: { iconTheme: { primary: '#d6ff3a', secondary: '#0b0b0a' } },
+                      error: { iconTheme: { primary: '#ff5a5f', secondary: '#0b0b0a' }, duration: 5000 },
+                      loading: { iconTheme: { primary: '#d6ff3a', secondary: '#1d1c1a' } },
                     }}
                   />
                 </SocketProvider>
@@ -179,17 +165,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
           </PerformanceProvider>
         </ErrorBoundary>
 
-        {/* Development tools (only in development) */}
-        {process.env.NODE_ENV === 'development' && (
-          <div
-            id="development-tools"
-            className="fixed bottom-4 right-4 z-50 rounded-lg bg-yellow-100 p-2 text-xs text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200"
-            style={{ display: 'none' }}
-          >
-            <div>ENV: {process.env.NODE_ENV}</div>
-            <div>API: {process.env.NEXT_PUBLIC_API_URL}</div>
-          </div>
-        )}
+        
       </body>
     </html>
   );

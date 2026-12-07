@@ -10,7 +10,7 @@ const execAsync = promisify(exec);
 export const testDb = new PrismaClient({
   datasources: {
     db: {
-      url: process.env.DATABASE_URL || 'postgresql://test:test@localhost:5432/test',
+      url: process.env.TEST_DATABASE_URL || 'mongodb://127.0.0.1:27018/quizmaster_test?replicaSet=rs0&directConnection=true',
     },
   },
 });

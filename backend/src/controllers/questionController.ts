@@ -315,8 +315,8 @@ export class QuestionController {
       // Parse category IDs from query
       const categoryIds = req.query.categoryIds 
         ? (Array.isArray(req.query.categoryIds) 
-          ? req.query.categoryIds.map(id => parseInt(id as string))
-          : [parseInt(req.query.categoryIds as string)])
+          ? req.query.categoryIds.map(id => String(id))
+          : String(req.query.categoryIds).split(','))
         : undefined;
 
       const exportData = await this.questionService.exportQuestions(categoryIds, authReq.user?.id);
@@ -352,8 +352,8 @@ export class QuestionController {
       // Parse category IDs from query
       const categoryIds = req.query.categoryIds 
         ? (Array.isArray(req.query.categoryIds) 
-          ? req.query.categoryIds.map(id => parseInt(id as string))
-          : [parseInt(req.query.categoryIds as string)])
+          ? req.query.categoryIds.map(id => String(id))
+          : String(req.query.categoryIds).split(','))
         : undefined;
 
       const statistics = await this.questionService.getQuestionStatistics(categoryIds);

@@ -2,7 +2,9 @@ import Joi from 'joi';
 import { QuestionType, DifficultyLevel, QuestionSource } from '../types/question';
 
 // Helper schemas
-const uuidSchema = Joi.string().uuid().required();
+const objectIdPattern = /^[a-f\d]{24}$/i;
+const objectIdSchema = Joi.string().pattern(objectIdPattern).message('Invalid id');
+const uuidSchema = objectIdSchema.required();
 const slugSchema = Joi.string().min(1).max(100).pattern(/^[a-z0-9-]+$/);
 const tagSchema = Joi.string().min(1).max(50).trim();
 const colorSchema = Joi.string().pattern(/^#[0-9A-Fa-f]{6}$/);
@@ -70,13 +72,13 @@ export const createQuestionValidation = Joi.object({
   ...baseQuestionSchema,
   options: Joi.any().optional(),
   correctAnswer: Joi.any().required(),
-  categoryIds: Joi.array().items(Joi.number().integer().min(1)).min(1).max(5).required()
+  categoryIds: Joi.array().items(objectIdSchema).min(1).max(5).required()
 });
 
 // Update question validation
 export const updateQuestionValidation = Joi.object({
   ...baseQuestionSchema,
-  categoryIds: Joi.array().items(Joi.number().integer().min(1)).min(1).max(5),
+  categoryIds: Joi.array().items(objectIdSchema).min(1).max(5),
   isPublished: Joi.boolean()
 }).fork(
   ['questionText', 'questionType', 'difficultyLevel', 'points'],
@@ -94,7 +96,7 @@ export const createCategoryValidation = Joi.object({
   description: Joi.string().max(500).allow(''),
   icon: Joi.string().max(50),
   color: colorSchema,
-  parentId: Joi.number().integer().min(1),
+  parentId: objectIdSchema,
   sortOrder: Joi.number().integer().min(0).default(0)
 });
 
@@ -104,7 +106,7 @@ export const updateCategoryValidation = Joi.object({
   description: Joi.string().max(500).allow(''),
   icon: Joi.string().max(50),
   color: colorSchema,
-  parentId: Joi.number().integer().min(1).allow(null),
+  parentId: objectIdSchema.allow(null),
   sortOrder: Joi.number().integer().min(0),
   isActive: Joi.boolean()
 });
@@ -113,9 +115,9 @@ export const updateCategoryValidation = Joi.object({
 export const questionSearchValidation = Joi.object({
   search: Joi.string().max(200).allow(''),
   categoryIds: Joi.alternatives().try(
-    Joi.array().items(Joi.number().integer().min(1)),
-    Joi.number().integer().min(1),
-    Joi.string().pattern(/^\d+(,\d+)*$/).custom((value) => value.split(',').map((id: string) => parseInt(id, 10)))
+    Joi.array().items(objectIdSchema),
+    objectIdSchema,
+    Joi.string().pattern(/^[a-f\d]{24}(,[a-f\d]{24})*$/i).custom((value) => value.split(','))
   ).custom((value) => Array.isArray(value) ? value : [value]),
   
   // Support both singular and plural forms for backward compatibility
@@ -171,7 +173,7 @@ export const bulkQuestionOperationValidation = Joi.object({
   questionIds: Joi.array().items(uuidSchema).min(1).max(100).required(),
   operation: Joi.string().valid('delete', 'publish', 'unpublish', 'archive', 'assignCategory', 'removeTags', 'addTags').required(),
   data: Joi.object({
-    categoryIds: Joi.array().items(Joi.number().integer().min(1)),
+    categoryIds: Joi.array().items(objectIdSchema),
     tags: Joi.array().items(tagSchema)
   })
 }).custom((value, helpers) => {

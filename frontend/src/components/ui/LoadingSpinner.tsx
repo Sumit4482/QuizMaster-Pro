@@ -20,8 +20,8 @@ export function LoadingSpinner({
   };
 
   const variantClasses = {
-    primary: 'border-gray-200 border-t-blue-600 dark:border-gray-600 dark:border-t-blue-400',
-    secondary: 'border-gray-200 border-t-gray-600 dark:border-gray-600 dark:border-t-gray-400',
+    primary: 'border-white/10 border-t-volt-400',
+    secondary: 'border-white/10 border-t-ink-300',
     white: 'border-white/20 border-t-white'
   };
 
@@ -33,7 +33,7 @@ export function LoadingSpinner({
         <div className={`animate-spin rounded-full ${borderWidth} ${variantClasses[variant]} ${sizeClasses[size]}`}>
           <span className="sr-only">Loading...</span>
         </div>
-        <p className="text-sm text-gray-600 dark:text-gray-400 animate-pulse">
+        <p className="font-mono text-xs uppercase tracking-widest text-ink-400 animate-pulse">
           {text}
         </p>
       </div>

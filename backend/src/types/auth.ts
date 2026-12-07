@@ -82,6 +82,7 @@ export interface UserSession {
   id: string;
   userId: string;
   tokenJti: string;
+  refreshJti: string | null;
   refreshTokenHash: string | null;
   expiresAt: Date;
   lastUsedAt: Date;

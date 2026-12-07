@@ -35,6 +35,18 @@ export function QuestionForm({
   const [previewMode, setPreviewMode] = useState(false);
   const isEditing = !!question;
 
+  // correctAnswer is stored either as a plain value (seeded/AI questions) or in the form's
+  // structured shape ({ indices } / { value }); accept both when editing.
+  const isOptionCorrect = (opt: string, index: number): boolean => {
+    const ans = question?.correctAnswer;
+    if (ans && typeof ans === 'object' && Array.isArray(ans.indices)) return ans.indices.includes(index);
+    return opt === ans;
+  };
+  const plainAnswer = (): any => {
+    const ans = question?.correctAnswer;
+    return ans && typeof ans === 'object' && 'value' in ans ? ans.value : ans;
+  };
+
   // Initialize form with default values or existing question data
   const getDefaultValues = (): QuestionFormData => {
     if (question) {
@@ -42,13 +54,13 @@ export function QuestionForm({
         questionText: question.questionText,
         questionType: question.questionType,
         multipleChoiceOptions: question.questionType === 'MULTIPLE_CHOICE'
-          ? question.options?.options?.map((opt: string) => ({
+          ? question.options?.options?.map((opt: string, i: number) => ({
               text: opt,
-              isCorrect: opt === question.correctAnswer,
+              isCorrect: isOptionCorrect(opt, i),
             }))
           : DEFAULT_QUESTION_FORM.multipleChoiceOptions,
-        trueFalseAnswer: question.questionType === 'TRUE_FALSE' ? question.correctAnswer : undefined,
-        textAnswer: question.questionType === 'TEXT_INPUT' ? question.correctAnswer : undefined,
+        trueFalseAnswer: question.questionType === 'TRUE_FALSE' ? plainAnswer() === true || plainAnswer() === 'true' : undefined,
+        textAnswer: question.questionType === 'TEXT_INPUT' ? String(plainAnswer() ?? '') : undefined,
         explanation: question.explanation || '',
         hints: question.hints || [],
         difficultyLevel: question.difficultyLevel,
@@ -233,11 +245,11 @@ export function QuestionForm({
                 <textarea
                   {...register('questionText', { required: 'Question text is required' })}
                   rows={3}
-                  className="w-full p-3 border border-secondary-300 dark:border-secondary-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 dark:bg-secondary-800"
+                  className="w-full p-3 border border-secondary-300 dark:border-secondary-600 rounded-lg focus:ring-2 focus:ring-volt-400/40 focus:border-volt-400/40 dark:bg-secondary-800"
                   placeholder="Enter your question..."
                 />
                 {errors.questionText && (
-                  <p className="mt-1 text-sm text-red-600 dark:text-red-400">
+                  <p className="mt-1 text-sm text-error-400 dark:text-red-400">
                     {errors.questionText.message}
                   </p>
                 )}
@@ -256,8 +268,8 @@ export function QuestionForm({
                       onClick={() => handleQuestionTypeChange(type.value)}
                       className={`p-3 border-2 rounded-lg text-center transition-colors ${
                         questionType === type.value
-                          ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300'
-                          : 'border-secondary-300 dark:border-secondary-600 hover:border-primary-300 dark:hover:border-primary-600'
+                          ? 'border-volt-400/40 bg-volt-400/10 dark:bg-primary-900/20 text-volt-400 dark:text-primary-300'
+                          : 'border-secondary-300 dark:border-secondary-600 hover:border-volt-400/40 dark:hover:border-primary-600'
                       }`}
                     >
                       <div className="text-2xl mb-1">{type.icon}</div>
@@ -281,7 +293,7 @@ export function QuestionForm({
                         {...register('categoryIds', { 
                           required: 'At least one category must be selected' 
                         })}
-                        className="rounded border-secondary-300 text-primary-600 focus:ring-primary-500"
+                        className="rounded border-secondary-300 text-volt-400 focus:ring-volt-400/40"
                       />
                       <span className="text-sm truncate" title={category.name}>
                         {category.icon} {category.name}
@@ -290,7 +302,7 @@ export function QuestionForm({
                   ))}
                 </div>
                 {errors.categoryIds && (
-                  <p className="mt-1 text-sm text-red-600 dark:text-red-400">
+                  <p className="mt-1 text-sm text-error-400 dark:text-red-400">
                     {errors.categoryIds.message}
                   </p>
                 )}
@@ -316,13 +328,13 @@ export function QuestionForm({
                         <input
                           type="radio"
                           {...register(`multipleChoiceOptions.${index}.isCorrect` as const)}
-                          className="text-primary-600 focus:ring-primary-500"
+                          className="text-volt-400 focus:ring-volt-400/40"
                         />
                         <input
                           {...register(`multipleChoiceOptions.${index}.text` as const, {
                             required: 'Option text is required',
                           })}
-                          className="flex-1 p-2 border border-secondary-300 dark:border-secondary-600 rounded focus:ring-2 focus:ring-primary-500 focus:border-primary-500 dark:bg-secondary-800"
+                          className="flex-1 p-2 border border-secondary-300 dark:border-secondary-600 rounded focus:ring-2 focus:ring-volt-400/40 focus:border-volt-400/40 dark:bg-secondary-800"
                           placeholder={`Option ${index + 1}`}
                         />
                         <Button
@@ -331,7 +343,7 @@ export function QuestionForm({
                           size="sm"
                           onClick={() => removeOption(index)}
                           disabled={fields.length <= 2}
-                          className="text-red-600 hover:text-red-700"
+                          className="text-error-400 hover:text-error-400"
                         >
                           Remove
                         </Button>
@@ -362,7 +374,7 @@ export function QuestionForm({
                         type="radio"
                         value="true"
                         {...register('trueFalseAnswer', { required: 'Please select the correct answer' })}
-                        className="text-primary-600 focus:ring-primary-500"
+                        className="text-volt-400 focus:ring-volt-400/40"
                       />
                       <span>True</span>
                     </label>
@@ -371,7 +383,7 @@ export function QuestionForm({
                         type="radio"
                         value="false"
                         {...register('trueFalseAnswer', { required: 'Please select the correct answer' })}
-                        className="text-primary-600 focus:ring-primary-500"
+                        className="text-volt-400 focus:ring-volt-400/40"
                       />
                       <span>False</span>
                     </label>
@@ -403,7 +415,7 @@ export function QuestionForm({
                 <textarea
                   {...register('explanation')}
                   rows={3}
-                  className="w-full p-3 border border-secondary-300 dark:border-secondary-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 dark:bg-secondary-800"
+                  className="w-full p-3 border border-secondary-300 dark:border-secondary-600 rounded-lg focus:ring-2 focus:ring-volt-400/40 focus:border-volt-400/40 dark:bg-secondary-800"
                   placeholder="Explain why this is the correct answer..."
                 />
               </div>
@@ -424,7 +436,7 @@ export function QuestionForm({
                   </label>
                   <select
                     {...register('difficultyLevel')}
-                    className="w-full p-2 border border-secondary-300 dark:border-secondary-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 dark:bg-secondary-800"
+                    className="w-full p-2 border border-secondary-300 dark:border-secondary-600 rounded-lg focus:ring-2 focus:ring-volt-400/40 focus:border-volt-400/40 dark:bg-secondary-800"
                   >
                     {DIFFICULTY_LEVELS.map((level) => (
                       <option key={level.value} value={level.value}>

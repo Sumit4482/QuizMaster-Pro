@@ -265,9 +265,18 @@ export class QuizController {
       const options: any = {};
       if (page) options.page = parseInt(page as string, 10);
       if (limit) options.limit = parseInt(limit as string, 10);
+      if ((page && !(options.page >= 1)) || (limit && !(options.limit >= 1 && options.limit <= 100))) {
+        sendError(res, 'page must be >= 1 and limit between 1 and 100', 'INVALID_QUERY', 400);
+        return;
+      }
       if (status) {
         const statusArray = Array.isArray(status) ? status : [status];
         options.status = statusArray.map(s => s.toString().toUpperCase() as QuizSessionStatus);
+        const valid = ['CREATED', 'IN_PROGRESS', 'PAUSED', 'COMPLETED', 'ABANDONED', 'EXPIRED'];
+        if (options.status.some((s: string) => !valid.includes(s))) {
+          sendError(res, `status must be one of ${valid.join(', ')}`, 'INVALID_QUERY', 400);
+          return;
+        }
       }
 
       const result = await this.quizSessionService.getUserSessions(userId, options);

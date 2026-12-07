@@ -84,7 +84,7 @@ export default function AdminCategoriesPage() {
     }
   };
 
-  const handleDeleteCategory = async (categoryId: number) => {
+  const handleDeleteCategory = async (categoryId: string) => {
     if (!window.confirm('Are you sure you want to delete this category? This action cannot be undone.')) {
       return;
     }
@@ -147,16 +147,16 @@ export default function AdminCategoriesPage() {
     const rootCategories = parentCategories.filter(cat => !cat.parentId);
     const childCategories = parentCategories.filter(cat => cat.parentId);
 
-    const getCategoryChildren = (parentId: number) => {
+    const getCategoryChildren = (parentId: string) => {
       return childCategories.filter(cat => cat.parentId === parentId);
     };
 
     const renderCategory = (category: CategoryResponse, depth: number) => (
-      <div key={category.id} className={`ml-${depth * 6}`}>
+      <div key={category.id} style={{ marginLeft: depth * 24 }}>
         <Card className="mb-3 hover:shadow-md transition-shadow">
           <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-3 flex-1">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-center space-x-3">
                 <div className="flex items-center space-x-2">
                   <span className="text-xl">{category.icon || '📁'}</span>
                   <div 
@@ -164,25 +164,25 @@ export default function AdminCategoriesPage() {
                     style={{ backgroundColor: category.color || '#0ea5e9' }}
                   />
                 </div>
-                <div className="flex-1">
+                <div className="min-w-0 flex-1">
                   <h3 className="font-semibold text-secondary-900 dark:text-white">
                     {category.name}
                   </h3>
                   <p className="text-sm text-secondary-600 dark:text-secondary-400">
                     {category.description || 'No description'}
                   </p>
-                  <div className="flex items-center space-x-4 mt-2 text-xs text-secondary-500">
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-secondary-500">
                     <span>Slug: {category.slug}</span>
                     <span>Order: {category.sortOrder}</span>
                     {!category.isActive && (
-                      <span className="px-2 py-1 rounded bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300">
+                      <span className="px-2 py-1 rounded bg-error-500/10 text-error-400 dark:bg-red-900/30 dark:text-red-300">
                         Inactive
                       </span>
                     )}
                   </div>
                 </div>
               </div>
-              <div className="flex items-center space-x-2">
+              <div className="flex shrink-0 items-center gap-2">
                 <Button
                   variant="outline"
                   size="sm"
@@ -196,7 +196,7 @@ export default function AdminCategoriesPage() {
                   size="sm"
                   onClick={() => handleDeleteCategory(category.id)}
                   disabled={operationLoading}
-                  className="text-red-600 hover:text-red-700 border-red-300 hover:border-red-400"
+                  className="text-error-400 hover:text-error-400 border-error-500/30 hover:border-error-500/30"
                 >
                   Delete
                 </Button>
@@ -228,18 +228,19 @@ export default function AdminCategoriesPage() {
   return (
     <div className="min-h-screen bg-secondary-50 dark:bg-secondary-950">
       {/* Header */}
-      <div className="bg-white dark:bg-secondary-900 border-b border-secondary-200 dark:border-secondary-700">
+      <div className="bg-ink-900 dark:bg-secondary-900 border-b border-secondary-200 dark:border-secondary-700">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center space-x-4">
-              <h1 className="text-2xl font-bold text-secondary-900 dark:text-white">
+          <div className="flex min-h-[4rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <a href="/dashboard" className="text-sm font-medium text-volt-400 hover:text-volt-400 dark:text-primary-400">← Dashboard</a>
+              <h1 className="text-xl font-bold text-secondary-900 dark:text-white sm:text-2xl">
                 Category Management
               </h1>
               <span className="text-sm text-secondary-600 dark:text-secondary-400">
                 {categories.length} categories
               </span>
             </div>
-            <div className="flex items-center space-x-4">
+            <div className="flex flex-wrap items-center gap-3">
               {pageMode === 'browse' && (
                 <Button onClick={() => setPageMode('create')}>
                   Create Category
@@ -279,7 +280,7 @@ export default function AdminCategoriesPage() {
                 </Card>
                 <Card>
                   <CardContent className="p-6 text-center">
-                    <div className="text-3xl font-bold text-green-600">
+                    <div className="text-3xl font-bold text-success-400">
                       {statistics.activeCategories}
                     </div>
                     <div className="text-sm text-secondary-600 dark:text-secondary-400">
@@ -289,7 +290,7 @@ export default function AdminCategoriesPage() {
                 </Card>
                 <Card>
                   <CardContent className="p-6 text-center">
-                    <div className="text-3xl font-bold text-blue-600">
+                    <div className="text-3xl font-bold text-volt-400">
                       {statistics.categoriesWithQuestions}
                     </div>
                     <div className="text-sm text-secondary-600 dark:text-secondary-400">
@@ -299,7 +300,7 @@ export default function AdminCategoriesPage() {
                 </Card>
                 <Card>
                   <CardContent className="p-6 text-center">
-                    <div className="text-3xl font-bold text-primary-600">
+                    <div className="text-3xl font-bold text-volt-400">
                       {isNaN(statistics.averageQuestionsPerCategory) || !isFinite(statistics.averageQuestionsPerCategory)
                         ? '0' 
                         : Math.round(statistics.averageQuestionsPerCategory)}

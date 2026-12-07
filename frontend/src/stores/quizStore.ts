@@ -53,6 +53,7 @@ interface QuizStore extends QuizGameState {
     userAnswer: any;
     hintsUsed?: number;
     skipped?: boolean;
+    timeTaken?: number;
   }) => Promise<void>;
   
   // Timer Actions
@@ -148,8 +149,10 @@ export const useQuizStore = create<QuizStore>()(
         try {
           set({ isLoading: true, error: null });
           const session = await quizApi.sessions.startSession(sessionId);
+          // userAnswers is persisted; a freshly started session must not inherit the last one's answers
           set({
             session,
+            userAnswers: [],
             gamePhase: 'playing',
             isLoading: false,
           });
@@ -340,10 +343,8 @@ export const useQuizStore = create<QuizStore>()(
           }
         } catch (error) {
           const quizError = handleApiError(error);
-          set({
-            error: quizError.message,
-            isSubmittingAnswer: false,
-          });
+          // Not stored in `error`: a failed submit is recoverable and must not replace the game with the error screen
+          set({ isSubmittingAnswer: false });
           throw quizError;
         }
       },
@@ -389,17 +390,10 @@ export const useQuizStore = create<QuizStore>()(
             },
           });
 
-          // Auto-submit when time runs out
+          // Time-up handling (auto-skip) lives in QuizGameplay's own timer; submitting here too
+          // sent a duplicate answer for the same question.
           if (timeRemaining <= 0) {
             clearInterval(intervalId);
-            const currentQuestion = get().currentQuestion;
-            if (currentQuestion) {
-              get().submitAnswer({
-                questionId: currentQuestion.id,
-                userAnswer: null,
-                skipped: true,
-              });
-            }
           }
         }, 1000);
 
@@ -555,7 +549,8 @@ export const useQuizStore = create<QuizStore>()(
         // Only persist necessary data
         session: state.session,
         userAnswers: state.userAnswers,
-        gamePhase: state.gamePhase,
+        // gamePhase is not persisted: it is derived from the session on load, and a stale 'results' phase
+        // made QuizResults fetch results for a session that was still in progress
         setupForm: state.setupForm,
       }),
       onRehydrateStorage: () => (state) => {

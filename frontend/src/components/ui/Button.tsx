@@ -28,7 +28,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     },
     ref
   ) => {
-    const baseClasses = 'btn';
+    const baseClasses = 'btn group';
     
     const variantClasses = {
       primary: 'btn-primary',
@@ -39,9 +39,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     };
 
     const sizeClasses = {
-      sm: 'px-3 py-1.5 text-xs',
-      md: 'px-4 py-2 text-sm',
-      lg: 'px-6 py-3 text-base',
+      sm: 'px-3 py-1.5 text-xs rounded-lg',
+      md: 'px-4 py-2.5 text-sm',
+      lg: 'px-7 py-3.5 text-base rounded-2xl',
     };
 
     return (
@@ -61,7 +61,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       >
         {isLoading && (
           <svg
-            className="mr-2 h-4 w-4 animate-spin"
+            className="h-4 w-4 animate-spin"
             xmlns="http://www.w3.org/2000/svg"
             fill="none"
             viewBox="0 0 24 24"
@@ -83,13 +83,13 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         )}
         
         {!isLoading && leftIcon && (
-          <span className="mr-2">{leftIcon}</span>
+          <span className="-ml-0.5 inline-flex">{leftIcon}</span>
         )}
         
         {isLoading ? (loadingText || children) : children}
         
         {!isLoading && rightIcon && (
-          <span className="ml-2">{rightIcon}</span>
+          <span className="-mr-0.5 inline-flex transition-transform duration-200 group-hover:translate-x-0.5">{rightIcon}</span>
         )}
       </button>
     );

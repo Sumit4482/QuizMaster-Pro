@@ -110,7 +110,7 @@ export interface QuestionOption {
 
 export interface Question {
   id: string;
-  categoryId?: number;
+  categoryId?: string;
   questionText: string;
   questionType: QuestionType;
   options?: QuestionOption[];
@@ -124,7 +124,7 @@ export interface Question {
 }
 
 export interface Category {
-  id: number;
+  id: string;
   name: string;
   slug: string;
   description?: string;

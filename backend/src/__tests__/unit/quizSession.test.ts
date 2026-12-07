@@ -31,6 +31,9 @@ jest.mock('@/config/database', () => ({
       findMany: jest.fn(),
       count: jest.fn(),
     },
+    category: {
+      findMany: jest.fn(),
+    },
     userStatistics: {
       findUnique: jest.fn(),
       create: jest.fn(),
@@ -63,7 +66,7 @@ describe('QuizSessionService', () => {
         title: 'Test Quiz',
         description: 'A test quiz',
         totalQuestions: 5,
-        categoryIds: [1, 2],
+        categoryIds: ['6b16f209ba768b22c9455cd9', '6b16f209ba768b22c9455cda'],
         difficultyLevels: [1, 2],
         questionTypes: ['MULTIPLE_CHOICE' as QuestionType],
         shuffleQuestions: true,
@@ -141,7 +144,7 @@ describe('QuizSessionService', () => {
       const userId = 'invalid-user';
       const config = {
         totalQuestions: 5,
-        categoryIds: [1],
+        categoryIds: ['6b16f209ba768b22c9455cd9'],
         difficultyLevels: [1],
         questionTypes: ['MULTIPLE_CHOICE' as QuestionType],
         shuffleQuestions: true,
@@ -159,7 +162,7 @@ describe('QuizSessionService', () => {
       const userId = 'user-123';
       const config = {
         totalQuestions: 5,
-        categoryIds: [1],
+        categoryIds: ['6b16f209ba768b22c9455cd9'],
         difficultyLevels: [1],
         questionTypes: ['MULTIPLE_CHOICE' as QuestionType],
         shuffleQuestions: true,

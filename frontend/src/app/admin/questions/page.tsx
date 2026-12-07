@@ -294,11 +294,12 @@ export default function AdminQuestionsPage() {
   return (
     <div className="min-h-screen bg-secondary-50 dark:bg-secondary-950">
       {/* Header */}
-      <div className="bg-white dark:bg-secondary-900 border-b border-secondary-200 dark:border-secondary-700">
+      <div className="bg-ink-900 dark:bg-secondary-900 border-b border-secondary-200 dark:border-secondary-700">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center space-x-4">
-              <h1 className="text-2xl font-bold text-secondary-900 dark:text-white">
+          <div className="flex min-h-[4rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <a href="/dashboard" className="text-sm font-medium text-volt-400 hover:text-volt-400 dark:text-primary-400">← Dashboard</a>
+              <h1 className="text-xl font-bold text-secondary-900 dark:text-white sm:text-2xl">
                 Question Management
               </h1>
               {searchResponse && (
@@ -307,25 +308,25 @@ export default function AdminQuestionsPage() {
                 </span>
               )}
             </div>
-            <div className="flex items-center space-x-4">
+            <div className="flex flex-wrap items-center gap-3">
               {pageMode === 'browse' && (
                 <>
                   <div className="flex items-center space-x-2">
                     <button
                       onClick={() => setViewMode('grid')}
-                      className={`p-2 rounded ${viewMode === 'grid' ? 'bg-primary-100 text-primary-700' : 'text-secondary-600 hover:text-secondary-900'}`}
+                      className={`p-2 rounded ${viewMode === 'grid' ? 'bg-volt-400/10 text-volt-400' : 'text-secondary-600 hover:text-secondary-900'}`}
                     >
                       ⊞
                     </button>
                     <button
                       onClick={() => setViewMode('list')}
-                      className={`p-2 rounded ${viewMode === 'list' ? 'bg-primary-100 text-primary-700' : 'text-secondary-600 hover:text-secondary-900'}`}
+                      className={`p-2 rounded ${viewMode === 'list' ? 'bg-volt-400/10 text-volt-400' : 'text-secondary-600 hover:text-secondary-900'}`}
                     >
                       ☰
                     </button>
                     <button
                       onClick={() => setViewMode('compact')}
-                      className={`p-2 rounded ${viewMode === 'compact' ? 'bg-primary-100 text-primary-700' : 'text-secondary-600 hover:text-secondary-900'}`}
+                      className={`p-2 rounded ${viewMode === 'compact' ? 'bg-volt-400/10 text-volt-400' : 'text-secondary-600 hover:text-secondary-900'}`}
                     >
                       ▦
                     </button>
@@ -369,7 +370,7 @@ export default function AdminQuestionsPage() {
                 </Card>
                 <Card>
                   <CardContent className="p-6 text-center">
-                    <div className="text-3xl font-bold text-green-600">
+                    <div className="text-3xl font-bold text-success-400">
                       {statistics.publishedQuestions}
                     </div>
                     <div className="text-sm text-secondary-600 dark:text-secondary-400">
@@ -379,7 +380,7 @@ export default function AdminQuestionsPage() {
                 </Card>
                 <Card>
                   <CardContent className="p-6 text-center">
-                    <div className="text-3xl font-bold text-yellow-600">
+                    <div className="text-3xl font-bold text-warning-400">
                       {statistics.draftQuestions}
                     </div>
                     <div className="text-sm text-secondary-600 dark:text-secondary-400">
@@ -389,7 +390,7 @@ export default function AdminQuestionsPage() {
                 </Card>
                 <Card>
                   <CardContent className="p-6 text-center">
-                    <div className="text-3xl font-bold text-primary-600">
+                    <div className="text-3xl font-bold text-volt-400">
                       {categories.length}
                     </div>
                     <div className="text-sm text-secondary-600 dark:text-secondary-400">
@@ -440,7 +441,7 @@ export default function AdminQuestionsPage() {
                         size="sm"
                         onClick={() => handleBulkOperation('delete')}
                         disabled={operationLoading}
-                        className="text-red-600 hover:text-red-700 border-red-300 hover:border-red-400"
+                        className="text-error-400 hover:text-error-400 border-error-500/30 hover:border-error-500/30"
                       >
                         Delete
                       </Button>
@@ -465,7 +466,7 @@ export default function AdminQuestionsPage() {
                     type="checkbox"
                     checked={selectedQuestions.length === questions.length && questions.length > 0}
                     onChange={handleSelectAll}
-                    className="rounded border-secondary-300 text-primary-600 focus:ring-primary-500"
+                    className="rounded border-secondary-300 text-volt-400 focus:ring-volt-400/40"
                   />
                   <span className="text-sm text-secondary-700 dark:text-secondary-300">
                     Select All

@@ -64,7 +64,7 @@ export interface GameState {
 // Game configuration for quiz
 export interface GameQuizConfig {
   totalQuestions: number;
-  categories: number[];
+  categories: string[];
   difficultyLevels: number[];
   questionTypes: QuestionType[];
   timePerQuestion: number;
@@ -94,7 +94,7 @@ export interface GameQuestion {
   difficultyLevel: number;
   estimatedTime: number;
   points: number;
-  categories: Array<{ id: number; name: string; slug: string }>;
+  categories: Array<{ id: string; name: string; slug: string }>;
   
   // Game-specific fields
   questionIndex: number;
@@ -176,6 +176,7 @@ export interface LeaderboardEntry {
   averageTime: number;
   streak: number;
   questionsAnswered: number;
+  correctAnswers?: number;
   lastActivity: Date;
 }
 

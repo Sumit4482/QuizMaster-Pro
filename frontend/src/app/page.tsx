@@ -2,228 +2,261 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { motion } from 'framer-motion';
 import { useAuth } from '@/hooks/useAuth';
-import { Button } from '@/components/ui/Button';
-import { Card, CardContent } from '@/components/ui/Card';
 import { LoadingPage } from '@/components/ui/Loading';
+import { Backdrop, Logo, Marquee, Reveal, Spotlight, stagger } from '@/components/fx';
+import { HeroQuiz } from '@/components/landing/HeroQuiz';
+import { AiDemo, LeaderboardDemo, StatsDemo } from '@/components/landing/Demos';
+
+const TOPICS = ['Science', 'History', 'Geography', 'Movies', 'Music', 'Sports', 'Technology', 'Literature', 'Art', 'Food & Drink', 'Space', 'Nature', 'Mythology', 'Gaming'];
+
+const STEPS = [
+  { n: '01', title: 'Pick your arena', text: 'Solo run against the clock, or open a room and send the code.' },
+  { n: '02', title: 'Choose the topic', text: 'Pull from the library or type anything and let AI write the questions.' },
+  { n: '03', title: 'Climb the board', text: 'Only correct answers score, and faster ones score more. The leaderboard moves live.' },
+];
+
+const HEADLINE = ['Outthink', 'the', 'room.'];
+
+function Arrow() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M4 10h12M11 5l5 5-5 5" />
+    </svg>
+  );
+}
 
 export default function HomePage() {
   const { user, isAuthenticated, isLoading, isInitialized } = useAuth();
 
-  // Show loading while auth is initializing
   if (!isInitialized || isLoading) {
     return <LoadingPage message="Loading QuizMaster Pro..." />;
   }
 
+  const primaryHref = isAuthenticated ? '/dashboard' : '/auth/register';
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary-50 to-secondary-100 dark:from-secondary-900 dark:to-secondary-950">
-      {/* Header */}
-      <header className="border-b border-secondary-200 bg-white/80 backdrop-blur-md dark:border-secondary-700 dark:bg-secondary-900/80">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex h-16 items-center justify-between">
-            {/* Logo */}
-            <div className="flex items-center space-x-3">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-600 text-white">
-                <svg
-                  className="h-5 w-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
-                  />
-                </svg>
-              </div>
-              <h1 className="text-xl font-bold text-secondary-900 dark:text-white">
-                QuizMaster Pro
-              </h1>
-            </div>
-
-            {/* Navigation */}
-            <div className="flex items-center space-x-4">
-              {isAuthenticated ? (
-                <div className="flex items-center space-x-3">
-                  <span className="text-sm text-secondary-600 dark:text-secondary-400">
-                    Welcome, {user?.firstName || user?.username}!
-                  </span>
-                  <Link href="/dashboard">
-                    <Button size="sm">Dashboard</Button>
-                  </Link>
-                </div>
-              ) : (
-                <div className="flex items-center space-x-3">
-                  <Link href="/auth/login">
-                    <Button variant="outline" size="sm">
-                      Sign In
-                    </Button>
-                  </Link>
-                  <Link href="/auth/register">
-                    <Button size="sm">Get Started</Button>
-                  </Link>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        {/* Hero Section */}
-        <div className="text-center">
-          <h1 className="text-4xl font-bold tracking-tight text-secondary-900 dark:text-white sm:text-6xl">
-            Industry-Level
-            <span className="bg-gradient-to-r from-primary-600 to-primary-800 bg-clip-text text-transparent">
-              {' '}Quiz Platform
-            </span>
-          </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-lg text-secondary-600 dark:text-secondary-300">
-            Real-time multiplayer quizzes with AI-powered question generation. 
-            Perfect for education, training, and entertainment.
-          </p>
-
-          {/* CTA Buttons */}
-          <div className="mt-10 flex items-center justify-center gap-x-6">
+    <div className="relative overflow-x-clip">
+      {/* ───────── Nav ───────── */}
+      <header className="sticky top-0 z-40">
+        <div className="mx-auto mt-3 flex h-14 max-w-6xl items-center justify-between rounded-2xl border border-white/[0.07] bg-ink-950/70 px-3 pl-4 shadow-lift backdrop-blur-xl sm:mt-4 sm:px-4 lg:max-w-7xl">
+          <Logo />
+          <nav className="hidden items-center gap-1 md:flex" aria-label="Sections">
+            {[['Modes', '#modes'], ['How it works', '#how']].map(([label, href]) => (
+              <a key={href} href={href} className="rounded-lg px-3 py-1.5 text-sm font-medium text-ink-300 transition-colors hover:bg-white/5 hover:text-ink-50">
+                {label}
+              </a>
+            ))}
+          </nav>
+          <div className="flex items-center gap-2">
             {isAuthenticated ? (
-              <Link href="/dashboard">
-                <Button size="lg">Go to Dashboard</Button>
-              </Link>
+              <>
+                <span className="mr-1 hidden text-sm text-ink-400 sm:inline">{user?.firstName || user?.username}</span>
+                <Link href="/dashboard" className="btn-primary !py-2 text-[13px]">Dashboard</Link>
+              </>
             ) : (
               <>
-                <Link href="/auth/register">
-                  <Button size="lg">Start Free Trial</Button>
-                </Link>
-                <Link href="/auth/login">
-                  <Button variant="outline" size="lg">
-                    Sign In
-                  </Button>
-                </Link>
+                <Link href="/auth/login" className="btn-ghost hidden !py-2 text-[13px] sm:inline-flex">Sign in</Link>
+                <Link href="/auth/register" className="btn-primary !py-2 text-[13px]">Get started</Link>
               </>
             )}
           </div>
         </div>
+      </header>
 
-        {/* Features Grid */}
-        <div className="mt-20">
-          <h2 className="text-center text-3xl font-bold text-secondary-900 dark:text-white">
-            Everything you need for engaging quizzes
-          </h2>
-          <div className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-            {/* Feature 1 */}
-            <Card className="text-center">
-              <CardContent>
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-lg bg-primary-100 dark:bg-primary-900/20">
-                  <svg
-                    className="h-8 w-8 text-primary-600"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
-                    />
-                  </svg>
-                </div>
-                <h3 className="mt-6 text-lg font-semibold">Real-time Multiplayer</h3>
-                <p className="mt-2 text-secondary-600 dark:text-secondary-400">
-                  Up to 50,000 concurrent players with sub-100ms latency for seamless gameplay.
-                </p>
-              </CardContent>
-            </Card>
+      <main>
+        {/* ───────── Hero ───────── */}
+        <section className="relative mx-auto grid max-w-7xl items-center gap-14 px-4 pb-20 pt-14 sm:px-6 sm:pt-20 lg:grid-cols-[1.15fr_1fr] lg:gap-10 lg:px-8 lg:pb-32 lg:pt-28">
+          <Backdrop intense />
 
-            {/* Feature 2 */}
-            <Card className="text-center">
-              <CardContent>
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-lg bg-primary-100 dark:bg-primary-900/20">
-                  <svg
-                    className="h-8 w-8 text-primary-600"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
-                    />
-                  </svg>
-                </div>
-                <h3 className="mt-6 text-lg font-semibold">AI-Powered Questions</h3>
-                <p className="mt-2 text-secondary-600 dark:text-secondary-400">
-                  Generate unlimited questions on any topic using GPT-4, Claude, and other LLMs.
-                </p>
-              </CardContent>
-            </Card>
+          <div>
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+              className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-ink-900/80 py-1 pl-1 pr-3.5"
+            >
+              <span className="rounded-full bg-volt-400 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-widest text-ink-950">New</span>
+              <span className="text-[13px] font-medium text-ink-200">AI writes quizzes on any topic</span>
+            </motion.div>
 
-            {/* Feature 3 */}
-            <Card className="text-center">
-              <CardContent>
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-lg bg-primary-100 dark:bg-primary-900/20">
-                  <svg
-                    className="h-8 w-8 text-primary-600"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
+            <h1 className="display mt-7 text-[clamp(3.4rem,10.5vw,8.5rem)] text-ink-50">
+              {HEADLINE.map((w, i) => (
+                <span key={w} className="mr-[0.22em] inline-block overflow-hidden pb-[0.08em] align-bottom">
+                  <motion.span
+                    className={i === 2 ? 'gradient-text inline-block' : 'inline-block'}
+                    initial={{ y: '110%', rotate: 4 }}
+                    animate={{ y: 0, rotate: 0 }}
+                    transition={{ duration: 0.9, delay: 0.15 + i * 0.12, ease: [0.16, 1, 0.3, 1] }}
                   >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
-                    />
-                  </svg>
-                </div>
-                <h3 className="mt-6 text-lg font-semibold">Advanced Analytics</h3>
-                <p className="mt-2 text-secondary-600 dark:text-secondary-400">
-                  Comprehensive insights into player performance and learning progress.
-                </p>
-              </CardContent>
-            </Card>
+                    {w}
+                  </motion.span>
+                </span>
+              ))}
+            </h1>
+
+            <motion.p
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, delay: 0.6, ease: [0.16, 1, 0.3, 1] }}
+              className="mt-7 max-w-xl text-lg leading-relaxed text-ink-300 sm:text-xl"
+            >
+              Real-time quiz battles with friends, AI-written questions on anything, and a scoreboard that never lies.
+            </motion.p>
+
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, delay: 0.75, ease: [0.16, 1, 0.3, 1] }}
+              className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center"
+            >
+              <Link href={primaryHref} className="btn-primary group !rounded-2xl !px-7 !py-4 text-base">
+                {isAuthenticated ? 'Go to dashboard' : 'Start playing free'}
+                <Arrow />
+              </Link>
+              {!isAuthenticated && (
+                <Link href="/auth/login" className="btn-outline !rounded-2xl !px-7 !py-4 text-base">Sign in</Link>
+              )}
+            </motion.div>
+            <p className="mt-5 font-mono text-[11px] uppercase tracking-[0.18em] text-ink-500">Try the live card → it’s real, not a screenshot</p>
           </div>
-        </div>
 
-        {/* Current Status */}
-        <div className="mt-20 text-center">
-          <Card className="mx-auto max-w-2xl">
-            <CardContent>
-              <h3 className="text-lg font-semibold text-secondary-900 dark:text-white">
-                🚀 Phase 1.1: Foundation Complete
-              </h3>
-              <p className="mt-2 text-secondary-600 dark:text-secondary-400">
-                ✅ Secure authentication system<br />
-                ✅ Responsive UI components<br />
-                ✅ Database infrastructure<br />
-                ✅ API foundation
-              </p>
-              <div className="mt-4">
-                <div className="h-2 w-full rounded-full bg-secondary-200 dark:bg-secondary-700">
-                  <div className="h-2 w-1/4 rounded-full bg-primary-600"></div>
+          <motion.div
+            initial={{ opacity: 0, y: 40, rotate: 2 }}
+            animate={{ opacity: 1, y: 0, rotate: 0 }}
+            transition={{ duration: 1, delay: 0.35, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <HeroQuiz />
+          </motion.div>
+        </section>
+
+        {/* ───────── Ticker ───────── */}
+        <section aria-label="Topics" className="border-y border-white/[0.07] bg-ink-900/40 py-5">
+          <Marquee
+            items={TOPICS.map((t) => (
+              <span key={t} className="flex items-center gap-10 font-display text-3xl font-extrabold tracking-tighter text-ink-600 sm:text-4xl">
+                {t}
+                <span className="text-volt-400/70">✦</span>
+              </span>
+            ))}
+          />
+        </section>
+
+        {/* ───────── Modes (bento) ───────── */}
+        <section id="modes" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
+          <Reveal>
+            <span className="eyebrow">Modes</span>
+            <h2 className="display mt-3 max-w-3xl text-5xl text-ink-50 sm:text-6xl lg:text-7xl">
+              One game. <span className="text-ink-500">Three ways to lose sleep.</span>
+            </h2>
+          </Reveal>
+
+          <motion.div
+            variants={stagger.container(0.1)}
+            initial="hidden"
+            whileInView="show"
+            viewport={{ once: true, margin: '-80px' }}
+            className="mt-14 grid gap-4 lg:grid-cols-6"
+          >
+            <motion.div variants={stagger.item} className="lg:col-span-4">
+              <Spotlight className="h-full overflow-hidden rounded-3xl bg-ink-900 p-6 ring-1 ring-white/[0.07] sm:p-8">
+                <div className="grid h-full gap-8 sm:grid-cols-2 sm:items-center">
+                  <div>
+                    <span className="eyebrow !text-volt-400">Multiplayer rooms</span>
+                    <h3 className="mt-3 font-display text-3xl font-extrabold leading-none tracking-tighter text-ink-50 sm:text-4xl">Race your friends. Live.</h3>
+                    <p className="mt-4 max-w-sm text-ink-300">Create a room, share the six-letter code, and everyone answers at once. Faster answers score more and the board reshuffles in real time.</p>
+                  </div>
+                  <LeaderboardDemo />
                 </div>
-                <p className="mt-2 text-sm text-secondary-500">
-                  Phase 1.1 of 5 - Authentication & Foundation
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+              </Spotlight>
+            </motion.div>
+
+            <motion.div variants={stagger.item} className="lg:col-span-2">
+              <Spotlight className="h-full rounded-3xl bg-ink-900 p-6 ring-1 ring-white/[0.07] sm:p-8">
+                <span className="eyebrow !text-volt-400">AI quizzes</span>
+                <h3 className="mt-3 font-display text-3xl font-extrabold leading-none tracking-tighter text-ink-50">Any topic. Seconds.</h3>
+                <div className="mt-6">
+                  <AiDemo />
+                </div>
+              </Spotlight>
+            </motion.div>
+
+            <motion.div variants={stagger.item} className="lg:col-span-2">
+              <Spotlight className="h-full rounded-3xl bg-ink-900 p-6 ring-1 ring-white/[0.07] sm:p-8">
+                <span className="eyebrow !text-volt-400">Solo practice</span>
+                <h3 className="mt-3 font-display text-3xl font-extrabold leading-none tracking-tighter text-ink-50">Know where you’re weak.</h3>
+                <div className="mt-6">
+                  <StatsDemo />
+                </div>
+              </Spotlight>
+            </motion.div>
+
+            <motion.div variants={stagger.item} className="lg:col-span-4">
+              <Spotlight className="h-full overflow-hidden rounded-3xl bg-ink-900 p-6 ring-1 ring-white/[0.07] sm:p-8">
+                <span className="eyebrow !text-volt-400">Question library</span>
+                <h3 className="mt-3 max-w-md font-display text-3xl font-extrabold leading-none tracking-tighter text-ink-50 sm:text-4xl">Curated by humans. Extended by AI.</h3>
+                <p className="mt-4 max-w-md text-ink-300">Browse by category, filter by difficulty, or manage your own question sets from the admin panel.</p>
+                <div className="mt-7 space-y-3">
+                  <Marquee
+                    items={['Easy', 'Medium', 'Hard', 'Expert', 'Multiple choice', 'True / False', 'Text input'].map((t) => (
+                      <span key={t} className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-1.5 font-mono text-xs uppercase tracking-wider text-ink-200">{t}</span>
+                    ))}
+                  />
+                  <Marquee
+                    reverse
+                    items={['Explanations', 'Time bonus', 'Hints', 'Shuffle', 'Tags', 'Categories'].map((t) => (
+                      <span key={t} className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-1.5 font-mono text-xs uppercase tracking-wider text-ink-400">{t}</span>
+                    ))}
+                  />
+                </div>
+              </Spotlight>
+            </motion.div>
+          </motion.div>
+        </section>
+
+        {/* ───────── How it works ───────── */}
+        <section id="how" className="mx-auto max-w-7xl scroll-mt-24 px-4 pb-24 sm:px-6 lg:px-8 lg:pb-32">
+          <Reveal>
+            <span className="eyebrow">How it works</span>
+            <h2 className="display mt-3 text-5xl text-ink-50 sm:text-6xl lg:text-7xl">Three steps. Zero setup.</h2>
+          </Reveal>
+          <ol className="mt-14 grid gap-px overflow-hidden rounded-3xl bg-white/[0.07] md:grid-cols-3">
+            {STEPS.map((s, i) => (
+              <Reveal key={s.n} delay={i * 0.1} className="bg-ink-950 p-8 sm:p-10">
+                <li className="list-none">
+                  <span className="text-stroke font-display text-8xl font-extrabold leading-none tracking-tightest">{s.n}</span>
+                  <h3 className="mt-8 font-display text-2xl font-bold tracking-tight text-ink-50">{s.title}</h3>
+                  <p className="mt-3 text-ink-300">{s.text}</p>
+                </li>
+              </Reveal>
+            ))}
+          </ol>
+        </section>
+
+        {/* ───────── CTA ───────── */}
+        <section className="px-4 pb-24 sm:px-6 lg:px-8 lg:pb-32">
+          <Reveal className="relative mx-auto max-w-7xl overflow-hidden rounded-[2rem] bg-volt-400 px-6 py-16 text-center sm:px-12 sm:py-24">
+            <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_20%_120%,rgba(11,11,10,0.16),transparent_55%),radial-gradient(circle_at_90%_-20%,rgba(255,255,255,0.45),transparent_50%)]" />
+            <h2 className="display relative text-[clamp(3rem,9vw,7.5rem)] text-ink-950">Your move.</h2>
+            <p className="relative mx-auto mt-5 max-w-md text-lg font-medium text-ink-900/80">
+              {isAuthenticated ? 'Jump back in — your next round is waiting.' : 'Free account in under a minute. First question is on us.'}
+            </p>
+            <Link
+              href={primaryHref}
+              className="group relative mt-9 inline-flex items-center gap-2 rounded-2xl bg-ink-950 px-8 py-4 text-base font-bold text-volt-400 shadow-[0_5px_0_0_#000] transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_1px_0_0_#000]"
+            >
+              {isAuthenticated ? 'Open dashboard' : 'Create free account'}
+              <Arrow />
+            </Link>
+          </Reveal>
+        </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-secondary-200 bg-white dark:border-secondary-700 dark:bg-secondary-900">
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <div className="text-center">
-            <p className="text-sm text-secondary-500">
-              © 2024 QuizMaster Pro. Built with Next.js, TypeScript, and Tailwind CSS.
-            </p>
-          </div>
+      <footer className="border-t border-white/[0.07]">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row sm:px-6 lg:px-8">
+          <Logo />
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-500">© {new Date().getFullYear()} QuizMaster Pro</p>
         </div>
       </footer>
     </div>

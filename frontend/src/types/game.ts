@@ -20,7 +20,7 @@ export type PlayerStatus =
 // Game configuration interface
 export interface GameConfig {
   totalQuestions: number;
-  categories: number[];
+  categories: string[];
   difficultyLevels: number[];
   questionTypes: QuestionType[];
   timePerQuestion: number;
@@ -84,7 +84,7 @@ export interface GameQuestion {
   estimatedTime: number;
   points: number;
   categories: Array<{
-    id: number;
+    id: string;
     name: string;
     slug: string;
   }>;
@@ -326,7 +326,7 @@ export interface GameEndState {
 // Form types for game creation
 export interface StartGameForm {
   totalQuestions: number;
-  categories: number[];
+  categories: string[];
   difficultyLevels: number[];
   questionTypes: QuestionType[];
   timePerQuestion: number;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { useAuth } from './useAuth';
 import { getTokens } from '@/utils/api';
@@ -168,8 +168,11 @@ class SocketManager {
       };
       this.notifySubscribers();
 
+      // A rejected token will be rejected again: retrying only spams the server
+      const authRejected = /authentication|token|unauthor/i.test(error.message);
+
       // Attempt reconnection on error
-      if (getTokens().accessToken) {
+      if (!authRejected && getTokens().accessToken) {
         this.attemptReconnection();
       }
     });
@@ -317,14 +320,20 @@ export function useSocket(): SocketContextType {
     return unsubscribe;
   }, [socketManager]);
 
+  const attemptedKeyRef = useRef<string | null>(null);
+
   // Auto-connect when user is available
   useEffect(() => {
     const { accessToken } = getTokens();
-    if (accessToken && user && !connectionStatus.isConnected && !connectionStatus.isConnecting) {
-      console.log('🔄 [useSocket] Auto-connecting for user:', user.id);
-      socketManager.connect(accessToken, user);
-    }
-  }, [user, connectionStatus.isConnected, connectionStatus.isConnecting, socketManager]);
+    if (!accessToken || !user || connectionStatus.isConnected || connectionStatus.isConnecting || connectionStatus.isReconnecting) return;
+    // One automatic attempt per user+token: a failed attempt flips isConnecting back to false,
+    // which would otherwise re-run this effect and hammer the server forever. Retries are the manager's job.
+    const key = `${user.id}:${accessToken}`;
+    if (attemptedKeyRef.current === key) return;
+    attemptedKeyRef.current = key;
+    console.log('🔄 [useSocket] Auto-connecting for user:', user.id);
+    socketManager.connect(accessToken, user);
+  }, [user, connectionStatus.isConnected, connectionStatus.isConnecting, connectionStatus.isReconnecting, socketManager]);
 
   // Cleanup on unmount
   useEffect(() => {

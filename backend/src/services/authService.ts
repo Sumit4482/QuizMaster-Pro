@@ -99,8 +99,9 @@ export class AuthService {
       const payload = verifyRefreshToken(data.refreshToken);
 
       // Find session in database
-      const session = await prisma.userSession.findUnique({
-        where: { tokenJti: payload.jti },
+      // tokenJti holds the ACCESS token jti (auth middleware lookup); the refresh token has its own jti
+      const session = await prisma.userSession.findFirst({
+        where: { refreshJti: payload.jti },
         include: { user: true }
       });
 
@@ -259,7 +260,8 @@ export class AuthService {
     await prisma.userSession.create({
       data: {
         userId: user.id,
-        tokenJti: accessTokenData.jti,  // FIXED: Use access token JTI for auth middleware lookup
+        tokenJti: accessTokenData.jti,  // access token JTI for auth middleware lookup
+        refreshJti: refreshTokenData.jti,
         refreshTokenHash,
         expiresAt: refreshTokenData.expiresAt,
       }

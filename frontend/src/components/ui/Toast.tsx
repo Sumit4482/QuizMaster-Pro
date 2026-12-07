@@ -34,39 +34,39 @@ export function Toast({
       case 'success':
         return {
           icon: CheckCircleIcon,
-          bgColor: 'bg-green-50 dark:bg-green-900/20',
-          borderColor: 'border-green-200 dark:border-green-800',
-          iconColor: 'text-green-400',
-          titleColor: 'text-green-800 dark:text-green-200',
-          messageColor: 'text-green-700 dark:text-green-300'
+          bgColor: 'bg-success-400/10 dark:bg-green-900/20',
+          borderColor: 'border-success-400/30 dark:border-green-800',
+          iconColor: 'text-success-400',
+          titleColor: 'text-success-400 dark:text-green-200',
+          messageColor: 'text-success-400 dark:text-green-300'
         };
       case 'error':
         return {
           icon: ExclamationCircleIcon,
-          bgColor: 'bg-red-50 dark:bg-red-900/20',
-          borderColor: 'border-red-200 dark:border-red-800',
-          iconColor: 'text-red-400',
-          titleColor: 'text-red-800 dark:text-red-200',
-          messageColor: 'text-red-700 dark:text-red-300'
+          bgColor: 'bg-error-500/10 dark:bg-red-900/20',
+          borderColor: 'border-error-500/30 dark:border-red-800',
+          iconColor: 'text-error-400',
+          titleColor: 'text-error-400 dark:text-red-200',
+          messageColor: 'text-error-400 dark:text-red-300'
         };
       case 'warning':
         return {
           icon: ExclamationTriangleIcon,
-          bgColor: 'bg-yellow-50 dark:bg-yellow-900/20',
-          borderColor: 'border-yellow-200 dark:border-yellow-800',
+          bgColor: 'bg-warning-400/10 dark:bg-yellow-900/20',
+          borderColor: 'border-warning-400/30 dark:border-yellow-800',
           iconColor: 'text-yellow-400',
-          titleColor: 'text-yellow-800 dark:text-yellow-200',
-          messageColor: 'text-yellow-700 dark:text-yellow-300'
+          titleColor: 'text-warning-400 dark:text-yellow-200',
+          messageColor: 'text-warning-400 dark:text-yellow-300'
         };
       case 'info':
       default:
         return {
           icon: InformationCircleIcon,
-          bgColor: 'bg-blue-50 dark:bg-blue-900/20',
-          borderColor: 'border-blue-200 dark:border-blue-800',
-          iconColor: 'text-blue-400',
-          titleColor: 'text-blue-800 dark:text-blue-200',
-          messageColor: 'text-blue-700 dark:text-blue-300'
+          bgColor: 'bg-volt-400/10 dark:bg-blue-900/20',
+          borderColor: 'border-volt-400/40 dark:border-blue-800',
+          iconColor: 'text-volt-400',
+          titleColor: 'text-volt-400 dark:text-blue-200',
+          messageColor: 'text-volt-400 dark:text-blue-300'
         };
     }
   };

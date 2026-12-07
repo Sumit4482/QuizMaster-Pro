@@ -71,7 +71,7 @@ export class CategoryService {
   }
 
   // Get category by ID
-  async getCategoryById(id: number, includeInactive: boolean = false): Promise<CategoryResponse> {
+  async getCategoryById(id: string, includeInactive: boolean = false): Promise<CategoryResponse> {
     const category = await this.prisma.category.findUnique({
       where: { 
         id,
@@ -131,7 +131,7 @@ export class CategoryService {
   }
 
   // Update category
-  async updateCategory(id: number, data: UpdateCategoryRequest): Promise<CategoryResponse> {
+  async updateCategory(id: string, data: UpdateCategoryRequest): Promise<CategoryResponse> {
     try {
       const existingCategory = await this.prisma.category.findUnique({
         where: { id }
@@ -200,7 +200,7 @@ export class CategoryService {
   }
 
   // Delete category (soft delete)
-  async deleteCategory(id: number): Promise<void> {
+  async deleteCategory(id: string): Promise<void> {
     try {
       const category = await this.prisma.category.findUnique({
         where: { id },
@@ -363,7 +363,7 @@ export class CategoryService {
       });
 
       // Build tree structure
-      const categoryMap = new Map<number, CategoryResponse>();
+      const categoryMap = new Map<string, CategoryResponse>();
       const tree: CategoryResponse[] = [];
 
       // First pass: create all categories
@@ -399,7 +399,7 @@ export class CategoryService {
   }
 
   // Search categories
-  async searchCategories(search: string, parentId?: number): Promise<CategoryResponse[]> {
+  async searchCategories(search: string, parentId?: string): Promise<CategoryResponse[]> {
     try {
       const where: Prisma.CategoryWhereInput = {
         isActive: true,
@@ -446,7 +446,7 @@ export class CategoryService {
   }
 
   // Reorder categories
-  async reorderCategories(categoryOrders: Array<{ id: number; sortOrder: number }>): Promise<void> {
+  async reorderCategories(categoryOrders: Array<{ id: string; sortOrder: number }>): Promise<void> {
     try {
       await this.prisma.$transaction(async (tx) => {
         for (const { id, sortOrder } of categoryOrders) {
@@ -564,8 +564,8 @@ export class CategoryService {
       .replace(/^-|-$/g, '');
   }
 
-  private async checkCircularReference(categoryId: number, parentId: number): Promise<boolean> {
-    let currentParentId: number | undefined = parentId;
+  private async checkCircularReference(categoryId: string, parentId: string): Promise<boolean> {
+    let currentParentId: string | undefined = parentId;
     
     while (currentParentId) {
       if (currentParentId === categoryId) {

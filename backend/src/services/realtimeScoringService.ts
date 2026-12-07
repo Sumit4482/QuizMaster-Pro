@@ -153,33 +153,19 @@ export class RealtimeScoringService extends EventEmitter {
       throw new GameError('GAME_NOT_FOUND', 'Game not found', gameId);
     }
 
-    const basePoints = gameState.quizConfig.pointsPerQuestion * config.basePointsMultiplier;
+    // Scoring is correctness + speed only: a wrong answer earns nothing, a correct one earns the base points
+    // plus a time bonus that shrinks as the answer takes longer. No streak, difficulty or penalty terms.
+    const basePoints = answer.isCorrect
+      ? gameState.quizConfig.pointsPerQuestion * config.basePointsMultiplier
+      : 0;
     let timeBonus = 0;
-    let streakBonus = 0;
-    let difficultyBonus = 0;
-    let penalty = 0;
+    const streakBonus = 0;
+    const difficultyBonus = 0;
+    const penalty = 0;
 
-    if (answer.isCorrect) {
-      // Calculate time bonus
-      if (config.timeBonusEnabled && config.speedBonus) {
-        const timeRatio = Math.max(0, (maxTimeLimit - answer.timeTaken) / maxTimeLimit);
-        timeBonus = Math.floor(basePoints * config.timeBonusMultiplier * timeRatio);
-      }
-
-      // Calculate streak bonus
-      if (config.streakBonusEnabled && currentStreak > 1) {
-        const streakMultiplier = Math.min(currentStreak - 1, 5); // Cap at 5x bonus
-        streakBonus = Math.floor(basePoints * config.streakBonusMultiplier * streakMultiplier);
-      }
-
-      // Calculate difficulty bonus
-      if (config.difficultyBonusEnabled) {
-        const difficultyMultiplier = questionDifficulty - 1; // 0-3 scale
-        difficultyBonus = Math.floor(basePoints * config.difficultyBonusMultiplier * difficultyMultiplier);
-      }
-    } else {
-      // Apply penalty for wrong answer
-      penalty = Math.floor(basePoints * config.penaltyForWrongAnswer);
+    if (answer.isCorrect && config.timeBonusEnabled && config.speedBonus) {
+      const timeRatio = Math.max(0, (maxTimeLimit - answer.timeTaken) / maxTimeLimit);
+      timeBonus = Math.floor(basePoints * config.timeBonusMultiplier * timeRatio);
     }
 
     const totalPoints = Math.max(0, basePoints + timeBonus + streakBonus + difficultyBonus - penalty);
@@ -236,8 +222,10 @@ export class RealtimeScoringService extends EventEmitter {
     player.score += scoreCalculation.totalPoints;
     player.timeBonuses += scoreCalculation.timeBonus;
     player.streakBonuses += scoreCalculation.streakBonus;
+    player.averageResponseTime =
+      ((player.averageResponseTime || 0) * player.questionsAnswered + answer.timeTaken) / (player.questionsAnswered + 1);
     player.questionsAnswered++;
-    
+
     if (answer.isCorrect) {
       player.correctAnswers++;
       player.currentStreak++;
@@ -317,6 +305,7 @@ export class RealtimeScoringService extends EventEmitter {
         averageTime: player.averageResponseTime,
         streak: player.currentStreak,
         questionsAnswered: player.questionsAnswered,
+        correctAnswers: player.correctAnswers,
         lastActivity: player.lastActivity
       }))
       .sort((a, b) => this.compareLeaderboardEntries(a, b));

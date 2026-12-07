@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { motion } from 'framer-motion';
 import { cn } from '@/utils/ui';
 
 interface ProgressProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -11,17 +12,13 @@ interface ProgressProps extends React.HTMLAttributes<HTMLDivElement> {
   showValue?: boolean;
 }
 
-const progressSizes = {
-  sm: 'h-1',
-  md: 'h-2',
-  lg: 'h-3',
-};
+const progressSizes = { sm: 'h-1', md: 'h-2', lg: 'h-3' };
 
 const progressVariants = {
-  default: 'bg-blue-500',
-  success: 'bg-green-500',
-  warning: 'bg-yellow-500',
-  danger: 'bg-red-500',
+  default: 'bg-volt-400 shadow-[0_0_14px_rgba(214,255,58,0.55)]',
+  success: 'bg-success-400',
+  warning: 'bg-warning-400',
+  danger: 'bg-error-500',
 };
 
 export const Progress: React.FC<ProgressProps> = ({
@@ -37,20 +34,16 @@ export const Progress: React.FC<ProgressProps> = ({
 
   return (
     <div className={cn('w-full', className)} {...props}>
-      <div className={cn(
-        'w-full bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden',
-        progressSizes[size]
-      )}>
-        <div
-          className={cn(
-            'h-full transition-all duration-300 ease-in-out rounded-full',
-            progressVariants[variant]
-          )}
-          style={{ width: `${percentage}%` }}
+      <div className={cn('w-full overflow-hidden rounded-full bg-white/[0.07]', progressSizes[size])}>
+        <motion.div
+          className={cn('h-full rounded-full', progressVariants[variant])}
+          initial={false}
+          animate={{ width: `${percentage}%` }}
+          transition={{ type: 'spring', stiffness: 120, damping: 20 }}
         />
       </div>
       {showValue && (
-        <div className="flex justify-between mt-1 text-sm text-gray-600 dark:text-gray-400">
+        <div className="mt-1.5 flex justify-between font-mono text-xs text-ink-400">
           <span>{Math.round(percentage)}%</span>
           <span>{value}/{max}</span>
         </div>

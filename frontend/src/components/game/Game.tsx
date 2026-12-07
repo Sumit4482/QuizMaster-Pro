@@ -10,7 +10,8 @@ import { WaitingRoom } from './WaitingRoom';
 import { LiveGame } from './LiveGame';
 import { GameResults } from './GameResults';
 import { GameStartingScreen } from './GameStartingScreen';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Backdrop, LogoMark } from '@/components/fx';
 import { Button } from '@/components/ui/Button';
 import { GameStatus, GamePlayer, PlayerStatus } from '@/types/game';
 import { Room } from '@/types/room';
@@ -213,51 +214,40 @@ export function Game({ room }: GameProps) {
   // Error state
   if (!connectionStatus.isConnected && !currentGame) {
     return (
-      <div className="max-w-4xl mx-auto p-6">
-        <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-6 text-center">
-          <ExclamationTriangleIcon className="w-16 h-16 text-red-500 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-red-700 dark:text-red-300 mb-2">
-            Connection Lost
-          </h2>
-          <p className="text-red-600 dark:text-red-400 mb-4">
-            You've been disconnected from the game. Please check your internet connection.
-          </p>
-          <Button onClick={() => window.location.reload()} variant="primary">
-            Reconnect
-          </Button>
-        </div>
+      <div className="relative isolate mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center px-6 text-center">
+        <Backdrop />
+        <span className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-error-500/10 ring-1 ring-error-500/30">
+          <ExclamationTriangleIcon className="h-8 w-8 text-error-400" />
+        </span>
+        <h2 className="font-display text-4xl font-extrabold tracking-tight">Signal lost</h2>
+        <p className="mb-8 mt-3 text-ink-400">You&apos;ve been disconnected from the game. Check your connection and jump back in.</p>
+        <Button onClick={() => window.location.reload()} variant="primary" size="lg">
+          Reconnect
+        </Button>
       </div>
     );
   }
 
   // Loading state
   if (isLoading && !currentGame) {
-    return (
-      <div className="max-w-4xl mx-auto p-6">
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-8 text-center">
-          <LoadingSpinner size="lg" />
-          <p className="text-gray-600 dark:text-gray-400 mt-4">
-            Loading game...
-          </p>
-        </div>
-      </div>
-    );
+    return <StageLoading text="Loading game" />;
   }
+
+  // Which "screen" are we on? Drives the cross-fade between them.
+  const stageKey =
+    gameStatus === 'FINISHED' && gameEnd
+      ? 'results'
+      : currentGame && (gameStatus === 'IN_PROGRESS' || gameStatus === 'QUESTION_BREAK' || gameStatus === 'PAUSED')
+        ? 'live'
+        : gameStatus === 'STARTING'
+          ? 'starting'
+          : 'lobby';
 
   // Render based on game status
   const renderGameContent = () => {
     // Safety check - if no room data, show loading
     if (!room) {
-      return (
-        <div className="max-w-4xl mx-auto p-6">
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-8 text-center">
-            <LoadingSpinner size="lg" />
-            <p className="text-gray-600 dark:text-gray-400 mt-4">
-              Loading room data...
-            </p>
-          </div>
-        </div>
-      );
+      return <StageLoading text="Loading room" />;
     }
 
     // Game finished - show results
@@ -342,83 +332,99 @@ export function Game({ room }: GameProps) {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      {/* Header */}
-      <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center space-x-4">
-              <Button
-                onClick={handleLeaveGame}
-                variant="outline"
-                size="sm"
-                disabled={isLeaving}
-                className="flex items-center space-x-2 text-red-600 border-red-300 hover:bg-red-50 dark:text-red-400 dark:border-red-600 dark:hover:bg-red-900/20"
-              >
-                <ArrowLeftIcon className="w-4 h-4" />
-                <span>{isLeaving ? 'Leaving...' : 'Leave Room'}</span>
-              </Button>
-              
-              <div className="text-sm text-gray-500 dark:text-gray-400">
-                Room: <span className="font-mono font-semibold">{room.code}</span>
-              </div>
-            </div>
+    <div className="relative isolate min-h-screen">
+      <Backdrop />
 
-            <div className="flex items-center space-x-4">
-              {/* Connection Status */}
-              <div className={`flex items-center space-x-2 text-sm ${
-                connectionStatus.isConnected 
-                  ? 'text-green-600 dark:text-green-400'
-                  : 'text-red-600 dark:text-red-400'
-              }`}>
-                <div className={`w-2 h-2 rounded-full ${
-                  connectionStatus.isConnected ? 'bg-green-500' : 'bg-red-500'
-                }`} />
-                <span>
-                  {connectionStatus.isConnected ? 'Connected' : 'Disconnected'}
-                </span>
-              </div>
+      {/* Top bar */}
+      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-ink-950/75 backdrop-blur-xl">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <LogoMark className="hidden h-7 w-7 sm:block" />
+            <Button
+              onClick={handleLeaveGame}
+              variant="ghost"
+              size="sm"
+              disabled={isLeaving}
+              className="!text-ink-300 hover:!text-error-400"
+              leftIcon={<ArrowLeftIcon className="h-4 w-4" />}
+            >
+              {isLeaving ? 'Leaving…' : 'Leave'}
+            </Button>
+            <span className="hidden h-5 w-px bg-white/10 sm:block" />
+            <span className="eyebrow hidden sm:inline">Room</span>
+            <span className="num rounded-md bg-ink-800 px-2 py-1 text-sm font-bold tracking-[0.2em] text-volt-400">{room.code}</span>
+          </div>
 
-              {/* Game Status */}
-              {currentGame && (
-                <div className="text-sm text-gray-600 dark:text-gray-400">
-                  Status: <span className="font-semibold capitalize">{gameStatus.toLowerCase()}</span>
-                </div>
-              )}
-            </div>
+          <div className="flex items-center gap-4">
+            {currentGame && (
+              <span className="eyebrow hidden sm:inline">{gameStatus.replace('_', ' ')}</span>
+            )}
+            <span className="flex items-center gap-2" role="status" aria-live="polite">
+              <span className="relative flex h-2 w-2">
+                {connectionStatus.isConnected && <span className="absolute inline-flex h-full w-full animate-ping-slow rounded-full bg-success-400 opacity-60" />}
+                <span className={`relative inline-flex h-2 w-2 rounded-full ${connectionStatus.isConnected ? 'bg-success-400' : 'bg-error-500'}`} />
+              </span>
+              <span className={`font-mono text-[11px] uppercase tracking-widest ${connectionStatus.isConnected ? 'text-ink-400' : 'text-error-400'}`}>
+                {connectionStatus.isConnected ? 'Live' : 'Offline'}
+              </span>
+            </span>
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* Error Banner */}
-      {(error || showError) && (
-        <div className="bg-red-50 dark:bg-red-900/20 border-b border-red-200 dark:border-red-800">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <ExclamationTriangleIcon className="w-5 h-5 text-red-500" />
-                <span className="text-red-700 dark:text-red-300 text-sm">
-                  {error || 'Connection issues detected. Some features may not work properly.'}
-                </span>
+      {/* Error banner */}
+      <AnimatePresence>
+        {(error || showError) && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden border-b border-error-500/30 bg-error-500/10"
+            role="alert"
+          >
+            <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+              <div className="flex items-center gap-2.5">
+                <ExclamationTriangleIcon className="h-5 w-5 shrink-0 text-error-400" />
+                <span className="text-sm text-error-300">{error || 'Connection issues detected. Some features may not work properly.'}</span>
               </div>
-              
               {error && (
                 <button
                   onClick={() => useGameStore.getState().actions.setError(null)}
-                  className="text-red-500 hover:text-red-700 dark:hover:text-red-300"
+                  className="rounded-md px-2 py-1 text-error-300 hover:bg-error-500/10"
+                  aria-label="Dismiss error"
                 >
                   ✕
                 </button>
               )}
             </div>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* Main Content */}
-      <div className="py-6">
-        {renderGameContent()}
-      </div>
+      {/* Main content: cross-fade between lobby / countdown / live / results */}
+      <main className="py-4 sm:py-6">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={stageKey}
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {renderGameContent()}
+          </motion.div>
+        </AnimatePresence>
+      </main>
+    </div>
+  );
+}
+
+function StageLoading({ text }: { text: string }) {
+  return (
+    <div className="mx-auto flex min-h-[60vh] max-w-sm flex-col items-center justify-center gap-4 px-6">
+      <div className="skeleton h-3 w-full" />
+      <div className="skeleton h-3 w-4/5" />
+      <p className="eyebrow mt-2 animate-pulse">{text}</p>
     </div>
   );
 }

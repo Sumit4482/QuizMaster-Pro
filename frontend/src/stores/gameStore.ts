@@ -72,6 +72,7 @@ interface GameStore {
     
     // Question management
     setCurrentQuestion: (question: GameQuestion) => void;
+    patchCurrentQuestion: (patch: Partial<GameQuestion>) => void;
     clearCurrentQuestion: () => void;
     setQuestionTime: (timeRemaining: number) => void;
     
@@ -238,6 +239,7 @@ export const useGameStore = create<GameStore>()(
         const currentGame = get().currentGame;
         if (!currentGame) return;
         
+        if (currentGame.players.some(p => p.userId === player.userId)) return;
         const updatedPlayers = [...currentGame.players, player];
         set({
           currentGame: {
@@ -308,6 +310,16 @@ export const useGameStore = create<GameStore>()(
         }
       },
       
+      // Update fields of the current question (e.g. answeredCount) WITHOUT resetting answer/timer state
+      patchCurrentQuestion: (patch: Partial<GameQuestion>) => {
+        const q = get().currentQuestion;
+        if (!q) return;
+        const updated = { ...q, ...patch };
+        set({ currentQuestion: updated });
+        const game = get().currentGame;
+        if (game) set({ currentGame: { ...game, currentQuestion: updated } });
+      },
+
       clearCurrentQuestion: () => {
         set({
           currentQuestion: null,

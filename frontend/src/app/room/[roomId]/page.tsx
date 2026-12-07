@@ -7,23 +7,30 @@ import { useAuth } from '@/hooks/useAuth';
 import { Game } from '@/components/game/Game';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { Button } from '@/components/ui/Button';
-import { ConnectionStatus } from '@/components/ui/ConnectionStatus';
+import { Backdrop } from '@/components/fx';
 import { Room, RoomStatus } from '@/types/room';
 import { storeRoomSession, clearRoomSession, isCurrentRoomSession } from '@/utils/roomSession';
 import {
   ExclamationTriangleIcon,
-  HomeIcon
+  HomeIcon,
+  LockClosedIcon,
+  UserGroupIcon,
+  WifiIcon,
 } from '@heroicons/react/24/outline';
 
 export default function RoomPage() {
   const router = useRouter();
   const params = useParams();
   const { socket, connectionStatus } = useSocket();
-  const { user, isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading, isInitialized } = useAuth();
   
   const [room, setRoom] = useState<Room | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [needsPassword, setNeedsPassword] = useState(false);
+  const [passwordInput, setPasswordInput] = useState('');
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordBusy, setPasswordBusy] = useState(false);
 
   const roomCode = params.roomId as string; // Note: Still using roomId param name for URL compatibility, but it's actually a room code
 
@@ -104,18 +111,18 @@ export default function RoomPage() {
 
   // Redirect if not authenticated, but wait for auth to initialize
   useEffect(() => {
-    // Don't redirect while auth is still loading
-    if (isLoading) return;
+    // Don't redirect until the auth store has finished its initial load
+    if (!isInitialized || isLoading) return;
     
     if (!isAuthenticated) {
       router.push('/auth/login');
       return;
     }
-  }, [isAuthenticated, isLoading, router]);
+  }, [isAuthenticated, isLoading, isInitialized, router]);
 
   // Load room data when socket is connected with retry logic
   useEffect(() => {
-    if (!socket || !connectionStatus.isConnected || !roomCode || isLoading) {
+    if (!socket || !connectionStatus.isConnected || !roomCode || !isInitialized || isLoading) {
       return;
     }
 
@@ -172,42 +179,9 @@ export default function RoomPage() {
           
           // Handle specific error types
           if (response.error?.code === 'PASSWORD_REQUIRED') {
-            const password = window.prompt('This room requires a password:');
-            if (password) {
-              // Retry with password
-              const passwordResponse = await new Promise<any>((resolve, reject) => {
-                const timeout = setTimeout(() => {
-                  reject(new Error('Request timed out. Please check your connection.'));
-                }, 10000);
-
-                socket.emit('room:join', { 
-                  roomCode: roomCode.toUpperCase(), 
-                  password 
-                }, (response: any) => {
-                  clearTimeout(timeout);
-                  resolve(response);
-                });
-              });
-
-              if (passwordResponse.success) {
-                const roomData = deserializeRoom(passwordResponse.data);
-                
-                // Store room session for reconnection
-                storeRoomSession({
-                  id: roomData.id,
-                  code: roomData.code,
-                  name: roomData.name,
-                });
-                
-                setRoom(roomData);
-                setError(null);
-                return;
-              } else {
-                throw new Error(passwordResponse.error?.message || 'Invalid password');
-              }
-            } else {
-              throw new Error('Password required to join this room');
-            }
+            // Ask for the password with an in-page form (window.prompt is blocked/unsupported in many browsers)
+            setNeedsPassword(true);
+            return;
           } else {
             throw new Error(errorMessage);
           }
@@ -238,7 +212,35 @@ export default function RoomPage() {
     };
 
     loadRoom();
-  }, [socket, connectionStatus.isConnected, roomCode]);
+  }, [socket, connectionStatus.isConnected, roomCode, isInitialized, isLoading]);
+
+  const joinWithPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!socket || !passwordInput) return;
+    setPasswordBusy(true);
+    setPasswordError(null);
+    try {
+      const response = await new Promise<any>((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('Request timed out. Please try again.')), 10000);
+        socket.emit('room:join', { roomCode: roomCode.toUpperCase(), password: passwordInput }, (r: any) => {
+          clearTimeout(timeout);
+          resolve(r);
+        });
+      });
+      if (!response.success) {
+        throw new Error(response.error?.message || 'Incorrect room password.');
+      }
+      const roomData = deserializeRoom(response.data);
+      storeRoomSession({ id: roomData.id, code: roomData.code, name: roomData.name });
+      setRoom(roomData);
+      setNeedsPassword(false);
+      setError(null);
+    } catch (err) {
+      setPasswordError(err instanceof Error ? err.message : 'Failed to join room');
+    } finally {
+      setPasswordBusy(false);
+    }
+  };
 
   // Handle room updates with better error handling
   useEffect(() => {
@@ -471,13 +473,57 @@ export default function RoomPage() {
     };
 
     return (
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50 dark:from-gray-900 dark:to-blue-900 flex items-center justify-center">
-        <div className="text-center p-8 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-2xl">
-          <LoadingSpinner 
-            size="xl" 
-            text={getLoadingText()}
-          />
+      <div className="relative isolate flex min-h-screen items-center justify-center overflow-hidden px-4">
+        <Backdrop intense />
+        <div className="text-center">
+          <div className="relative mx-auto mb-8 h-20 w-20">
+            {[0, 1, 2].map((i) => (
+              <span
+                key={i}
+                className="absolute inset-0 animate-ping-slow rounded-full border border-volt-400/40"
+                style={{ animationDelay: `${i * 0.8}s` }}
+              />
+            ))}
+            <span className="absolute inset-[30%] rounded-full bg-volt-400 shadow-[0_0_30px_rgba(214,255,58,0.6)]" />
+          </div>
+          <p className="eyebrow animate-pulse">{getLoadingText()}</p>
         </div>
+      </div>
+    );
+  }
+
+  // Private room: ask for the password
+  if (needsPassword && !room) {
+    return (
+      <div className="relative isolate flex min-h-screen items-center justify-center overflow-hidden p-4">
+        <Backdrop />
+        <form onSubmit={joinWithPassword} className="mx-auto w-full max-w-sm text-center">
+          <span className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-volt-400/10 ring-1 ring-volt-400/30">
+            <LockClosedIcon className="h-8 w-8 text-volt-400" />
+          </span>
+          <h2 className="font-display text-4xl font-extrabold tracking-tight text-ink-50">Private room</h2>
+          <p className="mb-6 mt-3 text-ink-400">
+            <span className="num font-bold tracking-[0.2em] text-ink-50">{roomCode.toUpperCase()}</span> needs a password.
+          </p>
+          <input
+            type="password"
+            autoFocus
+            value={passwordInput}
+            onChange={(e) => setPasswordInput(e.target.value)}
+            placeholder="Ask the host"
+            aria-label="Room password"
+            className="w-full rounded-2xl border-0 bg-ink-900 px-5 py-4 text-ink-50 placeholder-ink-600 ring-1 ring-white/10 focus:outline-none focus:ring-2 focus:ring-volt-400"
+          />
+          {passwordError && <p role="alert" className="mt-3 text-sm text-error-400">{passwordError}</p>}
+          <div className="mt-5 space-y-3">
+            <Button type="submit" disabled={!passwordInput || passwordBusy} className="w-full">
+              {passwordBusy ? 'Joining…' : 'Join room'}
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => router.push('/dashboard')} className="w-full">
+              Back to dashboard
+            </Button>
+          </div>
+        </form>
       </div>
     );
   }
@@ -493,85 +539,70 @@ export default function RoomPage() {
       return 'Unable to Join Room';
     };
 
-    const getErrorIcon = () => {
-      if (error?.includes('password')) return 'lock';
-      if (error?.includes('full')) return 'users';
-      if (error?.includes('timeout') || error?.includes('connection')) return 'wifi';
-      return 'warning';
-    };
-
-    const iconClass = getErrorIcon() === 'warning' ? 'text-red-500' : 
-                     getErrorIcon() === 'lock' ? 'text-yellow-500' : 
-                     getErrorIcon() === 'users' ? 'text-blue-500' : 'text-orange-500';
+    const ErrorIcon = error?.includes('password')
+      ? LockClosedIcon
+      : error?.includes('full')
+        ? UserGroupIcon
+        : error?.includes('timeout') || error?.includes('connection')
+          ? WifiIcon
+          : ExclamationTriangleIcon;
 
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center p-4">
-        <div className="max-w-md mx-auto">
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-8 text-center">
-            <ExclamationTriangleIcon className={`w-16 h-16 ${iconClass} mx-auto mb-4`} />
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-              {getErrorTitle()}
-            </h2>
-            <p className="text-gray-600 dark:text-gray-400 mb-6">
-              {error || 'The room you\'re looking for doesn\'t exist or you don\'t have access to it.'}
-            </p>
-            
-            {/* Show room code being attempted */}
-            {roomCode && (
-              <div className="bg-gray-50 dark:bg-gray-700 rounded-md p-3 mb-6">
-                <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">Attempted to join room:</p>
-                <p className="font-mono text-lg font-semibold text-gray-900 dark:text-white">
-                  {roomCode.toUpperCase()}
-                </p>
-              </div>
+      <div className="relative isolate flex min-h-screen items-center justify-center overflow-hidden p-4">
+        <Backdrop />
+        <div className="mx-auto w-full max-w-md text-center">
+          <span className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-error-500/10 ring-1 ring-error-500/30">
+            <ErrorIcon className="h-8 w-8 text-error-400" />
+          </span>
+          <h2 className="font-display text-4xl font-extrabold tracking-tight text-ink-50">{getErrorTitle()}</h2>
+          <p className="mx-auto mb-8 mt-3 max-w-sm text-ink-400">
+            {error || 'The room you\'re looking for doesn\'t exist or you don\'t have access to it.'}
+          </p>
+
+          {roomCode && (
+            <div className="mb-8 inline-flex flex-col items-center rounded-2xl bg-ink-900 px-6 py-3 ring-1 ring-white/[0.07]">
+              <span className="eyebrow mb-1">You tried</span>
+              <span className="num text-2xl font-bold tracking-[0.25em] text-ink-50">{roomCode.toUpperCase()}</span>
+            </div>
+          )}
+
+          <div className="space-y-3">
+            <Button
+              onClick={() => router.push('/dashboard')}
+              variant="primary"
+              size="lg"
+              className="w-full"
+              leftIcon={<HomeIcon className="h-4 w-4" />}
+            >
+              Back to dashboard
+            </Button>
+
+            {(error?.includes('timeout') || error?.includes('connection')) && (
+              <Button onClick={() => window.location.reload()} variant="outline" className="w-full">
+                Retry connection
+              </Button>
             )}
 
-            <div className="space-y-3">
+            {error?.includes('code') && (
               <Button
-                onClick={() => router.push('/dashboard')}
-                variant="primary"
-                className="w-full flex items-center justify-center space-x-2"
+                onClick={() => {
+                  const newCode = window.prompt('Enter a different room code (6 characters):');
+                  if (newCode && newCode.length === 6) {
+                    router.push(`/room/${newCode.toUpperCase()}`);
+                  }
+                }}
+                variant="outline"
+                className="w-full"
               >
-                <HomeIcon className="w-4 h-4" />
-                <span>Back to Dashboard</span>
+                Try a different code
               </Button>
-              
-              {/* Show retry button for connection issues */}
-              {(error?.includes('timeout') || error?.includes('connection')) && (
-                <Button
-                  onClick={() => window.location.reload()}
-                  variant="outline"
-                  className="w-full"
-                >
-                  Retry Connection
-                </Button>
-              )}
-              
-              {/* Show different room code input for invalid code */}
-              {error?.includes('code') && (
-                <Button
-                  onClick={() => {
-                    const newCode = window.prompt('Enter a different room code (6 characters):');
-                    if (newCode && newCode.length === 6) {
-                      router.push(`/room/${newCode.toUpperCase()}`);
-                    }
-                  }}
-                  variant="outline"
-                  className="w-full"
-                >
-                  Try Different Code
-                </Button>
-              )}
-            </div>
-
-            {/* Help text */}
-            <div className="mt-6 pt-4 border-t border-gray-200 dark:border-gray-700">
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                Need help? Make sure you have the correct 6-character room code from the host.
-                {error?.includes('password') && ' Private rooms require a password from the host.'}
-              </p>
-            </div>
+            )}
           </div>
+
+          <p className="mt-8 text-xs text-ink-500">
+            Make sure you have the right 6-character code from the host.
+            {error?.includes('password') && ' Private rooms need a password from the host.'}
+          </p>
         </div>
       </div>
     );
@@ -580,24 +611,17 @@ export default function RoomPage() {
   // Show connection error
   if (!connectionStatus.isConnected) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
-        <div className="max-w-md mx-auto p-6">
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-8 text-center">
-            <ExclamationTriangleIcon className="w-16 h-16 text-yellow-500 mx-auto mb-4" />
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-              Connection Lost
-            </h2>
-            <p className="text-gray-600 dark:text-gray-400 mb-6">
-              You've been disconnected. Please check your internet connection and try again.
-            </p>
-            <Button
-              onClick={() => window.location.reload()}
-              variant="primary"
-              className="w-full"
-            >
-              Reconnect
-            </Button>
-          </div>
+      <div className="relative isolate flex min-h-screen items-center justify-center overflow-hidden p-4">
+        <Backdrop />
+        <div className="mx-auto w-full max-w-md text-center">
+          <span className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-warning-400/10 ring-1 ring-warning-400/30">
+            <WifiIcon className="h-8 w-8 text-warning-300" />
+          </span>
+          <h2 className="font-display text-4xl font-extrabold tracking-tight">Connection lost</h2>
+          <p className="mb-8 mt-3 text-ink-400">You&apos;ve been disconnected. Check your internet connection and try again.</p>
+          <Button onClick={() => window.location.reload()} variant="primary" size="lg" className="w-full">
+            Reconnect
+          </Button>
         </div>
       </div>
     );

@@ -13,7 +13,7 @@ export interface QuizConfiguration {
   totalQuestions: number;
   timePerQuestion?: number; // seconds
   totalTimeLimit?: number; // seconds
-  categoryIds: number[];
+  categoryIds: string[];
   difficultyLevels: number[];
   questionTypes: QuestionType[];
   shuffleQuestions: boolean;
@@ -33,7 +33,7 @@ export interface QuizSessionResponse {
   totalQuestions: number;
   timePerQuestion?: number;
   totalTimeLimit?: number;
-  categoryIds: number[];
+  categoryIds: string[];
   difficultyLevels: number[];
   questionTypes: QuestionType[];
   shuffleQuestions: boolean;
@@ -78,7 +78,7 @@ export interface QuizQuestion {
   estimatedTime: number;
   points: number;
   categories: Array<{
-    id: number;
+    id: string;
     name: string;
     slug: string;
   }>;
@@ -173,7 +173,7 @@ export interface DetailedQuizResult extends QuizResultSummary {
 }
 
 export interface CategoryPerformance {
-  categoryId: number;
+  categoryId: string;
   categoryName: string;
   questionsTotal: number;
   questionsCorrect: number;
@@ -243,7 +243,7 @@ export interface UserStatisticsResponse {
 }
 
 export interface CategoryStrength {
-  categoryId: number;
+  categoryId: string;
   categoryName: string;
   accuracyRate: number;
   averageScore: number;
@@ -252,7 +252,7 @@ export interface CategoryStrength {
 
 // Question Selection Types
 export interface QuestionSelectionCriteria {
-  categoryIds: number[];
+  categoryIds: string[];
   difficultyLevels: number[];
   questionTypes: QuestionType[];
   count: number;
@@ -264,7 +264,7 @@ export interface QuestionPool {
   questions: QuizQuestion[];
   totalAvailable: number;
   selectionMeta: {
-    categoriesUsed: number[];
+    categoriesUsed: string[];
     difficultyDistribution: Record<number, number>;
     typeDistribution: Record<QuestionType, number>;
     averageDifficulty: number;

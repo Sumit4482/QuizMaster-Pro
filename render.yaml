@@ -1,0 +1,28 @@
+# Render blueprint: backend (Express + Socket.IO) on the free plan.
+# The frontend goes on Vercel, see DEPLOY.md.
+services:
+  - type: web
+    name: quizmaster-backend
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3001
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      # MongoDB Atlas connection string (set in the Render dashboard)
+      - key: DATABASE_URL
+        sync: false
+      # Your Vercel URL, e.g. https://quizmaster-pro.vercel.app (no trailing slash)
+      - key: CORS_ORIGIN
+        sync: false
+      # Optional: only needed for AI question generation
+      - key: GOOGLE_API_KEY
+        sync: false

@@ -19,11 +19,9 @@ export function SocketProvider({ children }: SocketProviderProps) {
   useEffect(() => {
     const { connectionStatus } = socketContext;
     
-    if (connectionStatus.isConnected && user) {
-      toast.success(`Connected as ${user.username}`, {
-        id: 'socket-connection',
-        duration: 2000,
-      });
+    if (connectionStatus.isConnected) {
+      toast.dismiss('socket-error');
+      toast.dismiss('socket-reconnecting');
     } else if (connectionStatus.error && !connectionStatus.isReconnecting) {
       toast.error(`Connection failed: ${connectionStatus.error}`, {
         id: 'socket-error',
@@ -159,7 +157,6 @@ export function useRoom() {
     try {
       const response = await emit('room:create', roomData);
       if (response.success) {
-        toast.success('Room created successfully!');
         return response.data;
       } else {
         throw new Error(response.error?.message || 'Failed to create room');
@@ -175,7 +172,6 @@ export function useRoom() {
     try {
       const response = await emit('room:join', { roomCode, password });
       if (response.success) {
-        toast.success('Joined room successfully!');
         return response.data;
       } else {
         throw new Error(response.error?.message || 'Failed to join room');
@@ -191,7 +187,6 @@ export function useRoom() {
     try {
       const response = await emit('room:leave', { roomId });
       if (response.success) {
-        toast.success('Left room successfully');
         return response.data;
       } else {
         throw new Error(response.error?.message || 'Failed to leave room');

@@ -32,16 +32,13 @@ export const validateUsername = (username: string): ValidationResult => {
       errors.push('Username must be at least 3 characters long');
     }
     
-    if (username.length > 50) {
-      errors.push('Username must be no more than 50 characters long');
+    if (username.length > 30) {
+      errors.push('Username must be no more than 30 characters long');
     }
     
-    if (!/^[a-zA-Z0-9_-]+$/.test(username)) {
-      errors.push('Username can only contain letters, numbers, hyphens, and underscores');
-    }
-    
-    if (/^[_-]|[_-]$/.test(username)) {
-      errors.push('Username cannot start or end with hyphens or underscores');
+    // Must match the backend rule (Joi alphanum): letters and numbers only
+    if (!/^[a-zA-Z0-9]+$/.test(username)) {
+      errors.push('Username can only contain letters and numbers');
     }
   }
   

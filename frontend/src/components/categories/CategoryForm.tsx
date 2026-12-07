@@ -136,7 +136,7 @@ export function CategoryForm({
                   placeholder="Enter category name..."
                 />
                 {errors.name && (
-                  <p className="mt-1 text-sm text-red-600 dark:text-red-400">
+                  <p className="mt-1 text-sm text-error-400 dark:text-red-400">
                     {errors.name.message}
                   </p>
                 )}
@@ -158,7 +158,7 @@ export function CategoryForm({
                   placeholder="category-slug"
                 />
                 {errors.slug && (
-                  <p className="mt-1 text-sm text-red-600 dark:text-red-400">
+                  <p className="mt-1 text-sm text-error-400 dark:text-red-400">
                     {errors.slug.message}
                   </p>
                 )}
@@ -175,7 +175,7 @@ export function CategoryForm({
                 <textarea
                   {...register('description')}
                   rows={3}
-                  className="w-full p-3 border border-secondary-300 dark:border-secondary-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 dark:bg-secondary-800"
+                  className="w-full p-3 border border-secondary-300 dark:border-secondary-600 rounded-lg focus:ring-2 focus:ring-volt-400/40 focus:border-volt-400/40 dark:bg-secondary-800"
                   placeholder="Describe what this category contains..."
                 />
               </div>
@@ -200,7 +200,7 @@ export function CategoryForm({
                       onClick={() => setValue('icon', icon)}
                       className={`p-2 text-xl text-center rounded hover:bg-secondary-100 dark:hover:bg-secondary-700 ${
                         watchedValues.icon === icon 
-                          ? 'bg-primary-100 dark:bg-primary-900/30 ring-2 ring-primary-500' 
+                          ? 'bg-volt-400/10 dark:bg-primary-900/30 ring-2 ring-volt-400/40' 
                           : ''
                       }`}
                     >
@@ -259,7 +259,7 @@ export function CategoryForm({
                   </label>
                   <select
                     {...register('parentId')}
-                    className="w-full p-2 border border-secondary-300 dark:border-secondary-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 dark:bg-secondary-800"
+                    className="w-full p-2 border border-secondary-300 dark:border-secondary-600 rounded-lg focus:ring-2 focus:ring-volt-400/40 focus:border-volt-400/40 dark:bg-secondary-800"
                   >
                     <option value="">None (Root Category)</option>
                     {getAvailableParents().map((cat) => (
@@ -284,7 +284,7 @@ export function CategoryForm({
                     placeholder="0"
                   />
                   {errors.sortOrder && (
-                    <p className="mt-1 text-sm text-red-600 dark:text-red-400">
+                    <p className="mt-1 text-sm text-error-400 dark:text-red-400">
                       {errors.sortOrder.message}
                     </p>
                   )}

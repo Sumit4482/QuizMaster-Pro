@@ -2,6 +2,9 @@
 const nextConfig = {
   // Enable React strict mode
   reactStrictMode: true,
+
+  // Required by the production Dockerfile (copies .next/standalone)
+  output: 'standalone',
   
   // Environment variables
   env: {

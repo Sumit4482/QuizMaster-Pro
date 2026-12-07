@@ -54,7 +54,7 @@ export const userValidation = {
 // Question validation schemas (for future use)
 export const questionValidation = {
   create: Joi.object({
-    categoryId: Joi.number().integer().positive().optional(),
+    categoryId: Joi.string().pattern(/^[a-f\d]{24}$/i).optional(),
     questionText: Joi.string().min(10).max(1000).required(),
     questionType: Joi.string().valid('MULTIPLE_CHOICE', 'TRUE_FALSE', 'TEXT_INPUT').required(),
     options: Joi.when('questionType', {
@@ -68,7 +68,7 @@ export const questionValidation = {
   }),
 
   update: Joi.object({
-    categoryId: Joi.number().integer().positive().optional(),
+    categoryId: Joi.string().pattern(/^[a-f\d]{24}$/i).optional(),
     questionText: Joi.string().min(10).max(1000).optional(),
     questionType: Joi.string().valid('MULTIPLE_CHOICE', 'TRUE_FALSE', 'TEXT_INPUT').optional(),
     options: Joi.when('questionType', {
@@ -93,12 +93,12 @@ const paginationSchema = Joi.object({
 
 export const commonValidation = {
   pagination: paginationSchema,
-  uuid: Joi.string().guid({ version: 'uuidv4' }),
+  uuid: Joi.string().pattern(/^[a-f\d]{24}$/i).message('Invalid id'),
   uuidParams: Joi.object({
-    id: Joi.string().guid({ version: 'uuidv4' }).required(),
+    id: Joi.string().pattern(/^[a-f\d]{24}$/i).message('Invalid id').required(),
   }),
   sessionParams: Joi.object({
-    sessionId: Joi.string().guid({ version: 'uuidv4' }).required(),
+    sessionId: Joi.string().pattern(/^[a-f\d]{24}$/i).message('Invalid id').required(),
   }),
   search: Joi.object({
     q: Joi.string().min(1).max(100).optional(),

@@ -9,36 +9,28 @@ interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 
 const badgeVariants = {
-  default: 'bg-primary text-primary-foreground shadow hover:bg-primary/80',
-  secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-  destructive: 'bg-destructive text-destructive-foreground shadow hover:bg-destructive/80',
-  outline: 'text-foreground border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground',
+  default: 'bg-volt-400 text-ink-950',
+  secondary: 'bg-ink-700 text-ink-100',
+  destructive: 'bg-error-500/15 text-error-400 ring-1 ring-inset ring-error-500/30',
+  outline: 'text-ink-200 ring-1 ring-inset ring-white/15',
 };
 
 const badgeSizes = {
-  sm: 'px-1.5 py-0.5 text-xs',
-  md: 'px-2.5 py-0.5 text-sm',
-  lg: 'px-3 py-1 text-base',
+  sm: 'px-2 py-0.5 text-[10px]',
+  md: 'px-2.5 py-1 text-xs',
+  lg: 'px-3 py-1.5 text-sm',
 };
 
-export const Badge: React.FC<BadgeProps> = ({
-  className,
-  variant = 'default',
-  size = 'md',
-  children,
-  ...props
-}) => {
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center rounded-full font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
-        badgeVariants[variant],
-        badgeSizes[size],
-        className
-      )}
-      {...props}
-    >
-      {children}
-    </span>
-  );
-};
+export const Badge: React.FC<BadgeProps> = ({ className, variant = 'default', size = 'md', children, ...props }) => (
+  <span
+    className={cn(
+      'inline-flex items-center gap-1 rounded-md font-mono font-semibold uppercase tracking-wider',
+      badgeVariants[variant],
+      badgeSizes[size],
+      className
+    )}
+    {...props}
+  >
+    {children}
+  </span>
+);

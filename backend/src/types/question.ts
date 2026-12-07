@@ -1,4 +1,4 @@
-import { QuestionType, Category, Question, QuestionCategory, QuestionUsage, QuestionAudit } from '@prisma/client';
+import { QuestionType, Category, Question, QuestionCategory, QuestionAudit } from '@prisma/client';
 
 // Question Types Enum
 export { QuestionType };
@@ -98,7 +98,7 @@ export interface CreateQuestionRequest {
   points: number;
   tags: string[];
   metadata?: QuestionMetadata;
-  categoryIds: number[];
+  categoryIds: string[];
 }
 
 export interface UpdateQuestionRequest extends Partial<CreateQuestionRequest> {
@@ -134,7 +134,6 @@ export interface QuestionResponse {
     id: string;
     username: string;
   };
-  usage?: QuestionUsageStats;
 }
 
 export interface QuestionUsageStats {
@@ -147,13 +146,13 @@ export interface QuestionUsageStats {
 
 // Category interfaces
 export interface CategoryResponse {
-  id: number;
+  id: string;
   name: string;
   slug: string;
   description?: string;
   icon?: string;
   color?: string;
-  parentId?: number;
+  parentId?: string;
   sortOrder: number;
   isActive: boolean;
   createdAt: Date;
@@ -169,7 +168,7 @@ export interface CreateCategoryRequest {
   description?: string;
   icon?: string;
   color?: string;
-  parentId?: number;
+  parentId?: string;
   sortOrder?: number;
 }
 
@@ -180,7 +179,7 @@ export interface UpdateCategoryRequest extends Partial<CreateCategoryRequest> {
 // Search and filter interfaces
 export interface QuestionSearchParams {
   search?: string;
-  categoryIds?: number[];
+  categoryIds?: string[];
   questionType?: QuestionType;
   difficultyLevel?: DifficultyLevel[];
   tags?: string[];
@@ -210,7 +209,7 @@ export interface BulkQuestionOperation {
   questionIds: string[];
   operation: 'delete' | 'publish' | 'unpublish' | 'archive' | 'assignCategory' | 'removeTags' | 'addTags';
   data?: {
-    categoryIds?: number[];
+    categoryIds?: string[];
     tags?: string[];
   };
 }
@@ -255,7 +254,6 @@ export interface QuestionWithRelations extends Question {
     username: string;
     email: string;
   };
-  usage: QuestionUsage[];
   // Ensure all Question fields are properly typed
   hints: string[] | null;
   estimatedTime: number | null;

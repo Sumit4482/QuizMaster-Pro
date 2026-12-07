@@ -8,6 +8,15 @@ import { roomManager } from '../sockets/managers/roomManager';
 
 const router = Router();
 
+// Debug-only endpoints must never be reachable in production (they expose internal room state)
+const devOnly = (req: Request, res: Response, next: () => void) => {
+  if (config.NODE_ENV === 'production') {
+    res.status(404).json({ success: false, error: 'Not found' });
+    return;
+  }
+  next();
+};
+
 // Basic health check
 router.get('/', (req: RequestWithCorrelation, res: Response) => {
   res.status(200).json({
@@ -24,7 +33,7 @@ router.get('/', (req: RequestWithCorrelation, res: Response) => {
 });
 
 // Test logging endpoint
-router.get('/test-log', (req: RequestWithCorrelation, res: Response) => {
+router.get('/test-log', devOnly, (req: RequestWithCorrelation, res: Response) => {
   console.log('🧪 TEST LOG ENDPOINT CALLED!');
   console.log('🌟 This should appear in console!');
   console.log('📍 Current time:', new Date().toISOString());
@@ -109,7 +118,8 @@ router.get('/ready', async (req: RequestWithCorrelation, res: Response) => {
     const isDatabaseReady = await checkDatabaseConnection();
     const isRedisReady = await checkRedisConnection();
 
-    const isReady = isDatabaseReady && isRedisReady;
+    // Redis is optional (the app runs without it); only the database gates readiness
+    const isReady = isDatabaseReady;
 
     res.status(isReady ? 200 : 503).json({
       success: true,
@@ -151,7 +161,7 @@ router.get('/live', (req: RequestWithCorrelation, res: Response) => {
 });
 
 // Debug endpoint to check room state
-router.get('/room/:code', (req: RequestWithCorrelation, res: Response) => {
+router.get('/room/:code', devOnly, (req: RequestWithCorrelation, res: Response) => {
   try {
     const { code } = req.params;
     const room = roomManager.getRoomByCode(code.toUpperCase());

@@ -65,16 +65,19 @@ export const useTimer = (options: UseTimerOptions = {}): UseTimerReturn => {
     };
   }, []);
 
-  // Update initial duration when prop changes
+  // Update initial duration when the prop changes. Deliberately NOT keyed on isRunning/isPaused:
+  // that made stop() (after answering) snap the display back to the full duration.
+  const runStateRef = useRef({ isRunning: false, isPaused: false });
+  runStateRef.current = { isRunning: timerState.isRunning, isPaused: timerState.isPaused };
   useEffect(() => {
-    if (!timerState.isRunning && !timerState.isPaused) {
+    if (!runStateRef.current.isRunning && !runStateRef.current.isPaused) {
       initialDurationRef.current = duration;
       setTimerState(prev => ({
         ...prev,
         timeRemaining: duration,
       }));
     }
-  }, [duration, timerState.isRunning, timerState.isPaused]);
+  }, [duration]);
 
   const start = useCallback((newDuration?: number) => {
     if (intervalRef.current) {

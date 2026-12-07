@@ -180,9 +180,9 @@ export class ErrorBoundary extends Component<Props, State> {
 
     // Different styling based on error level
     const levelStyles = {
-      page: 'min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center p-4',
-      section: 'min-h-[400px] bg-gray-50 dark:bg-gray-900 rounded-lg flex items-center justify-center p-8 m-4',
-      component: 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-6 m-4',
+      page: 'min-h-screen bg-ink-800 dark:bg-gray-900 flex items-center justify-center p-4',
+      section: 'min-h-[400px] bg-ink-800 dark:bg-gray-900 rounded-lg flex items-center justify-center p-8 m-4',
+      component: 'bg-error-500/10 dark:bg-red-900/20 border border-error-500/30 dark:border-red-800 rounded-lg p-6 m-4',
     };
 
     const contentStyles = {
@@ -196,17 +196,17 @@ export class ErrorBoundary extends Component<Props, State> {
         <div className={`text-center ${contentStyles[level]}`}>
           <div className="flex justify-center mb-4">
             <ExclamationTriangleIcon 
-              className={`${level === 'page' ? 'h-16 w-16' : level === 'section' ? 'h-12 w-12' : 'h-8 w-8'} text-red-500`}
+              className={`${level === 'page' ? 'h-16 w-16' : level === 'section' ? 'h-12 w-12' : 'h-8 w-8'} text-error-400`}
             />
           </div>
 
-          <h3 className={`${level === 'page' ? 'text-lg' : 'text-base'} font-semibold text-gray-900 dark:text-white mb-2`}>
+          <h3 className={`${level === 'page' ? 'text-lg' : 'text-base'} font-semibold text-ink-50 dark:text-white mb-2`}>
             {level === 'page' ? 'Application Error' : 
              level === 'section' ? 'Section Error' : 
              'Component Error'}
           </h3>
 
-          <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
+          <p className="text-sm text-ink-300 dark:text-gray-300 mb-4">
             {isProduction
               ? 'Something went wrong. Our team has been notified.'
               : error?.message || 'An unexpected error occurred'
@@ -214,8 +214,8 @@ export class ErrorBoundary extends Component<Props, State> {
           </p>
 
           {!isProduction && errorId && (
-            <div className="bg-gray-100 dark:bg-gray-800 rounded p-3 mb-4">
-              <p className="text-xs font-mono text-gray-600 dark:text-gray-400">
+            <div className="bg-ink-800 dark:bg-gray-800 rounded p-3 mb-4">
+              <p className="text-xs font-mono text-ink-300 dark:text-gray-400">
                 Error ID: {errorId}
               </p>
             </div>
@@ -226,7 +226,7 @@ export class ErrorBoundary extends Component<Props, State> {
             {retryCount < maxRetries && (
               <button
                 onClick={this.handleRetry}
-                className="flex items-center justify-center gap-2 w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors"
+                className="flex items-center justify-center gap-2 w-full px-4 py-2 bg-volt-400 hover:bg-volt-400 text-ink-950 rounded-md transition-colors"
               >
                 <ArrowPathIcon className="h-4 w-4" />
                 Try Again {retryCount > 0 && `(${retryCount}/${maxRetries})`}
@@ -238,14 +238,14 @@ export class ErrorBoundary extends Component<Props, State> {
               <div className="flex gap-2">
                 <button
                   onClick={this.handleGoHome}
-                  className="flex items-center justify-center gap-2 flex-1 px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-md transition-colors"
+                  className="flex items-center justify-center gap-2 flex-1 px-4 py-2 bg-ink-800 hover:bg-ink-800 text-white rounded-md transition-colors"
                 >
                   <HomeIcon className="h-4 w-4" />
                   Go Home
                 </button>
                 <button
                   onClick={this.handleReload}
-                  className="flex items-center justify-center gap-2 flex-1 px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-md transition-colors"
+                  className="flex items-center justify-center gap-2 flex-1 px-4 py-2 bg-ink-800 hover:bg-ink-800 text-white rounded-md transition-colors"
                 >
                   <ArrowPathIcon className="h-4 w-4" />
                   Reload
@@ -255,8 +255,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
             {/* Contact support for critical errors */}
             {retryCount >= maxRetries && level === 'page' && (
-              <div className="mt-4 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded">
-                <p className="text-sm text-yellow-800 dark:text-yellow-200">
+              <div className="mt-4 p-3 bg-warning-400/10 dark:bg-yellow-900/20 border border-warning-400/30 dark:border-yellow-800 rounded">
+                <p className="text-sm text-warning-400 dark:text-yellow-200">
                   If this problem persists, please contact support with error ID: 
                   <span className="font-mono text-xs ml-1">{errorId}</span>
                 </p>
@@ -267,10 +267,10 @@ export class ErrorBoundary extends Component<Props, State> {
           {/* Development-only stack trace */}
           {!isProduction && error?.stack && level === 'page' && (
             <details className="mt-6 text-left">
-              <summary className="cursor-pointer text-sm text-gray-500 hover:text-gray-700">
+              <summary className="cursor-pointer text-sm text-ink-400 hover:text-ink-200">
                 Show technical details
               </summary>
-              <pre className="mt-2 p-3 bg-gray-100 dark:bg-gray-800 rounded text-xs overflow-x-auto text-gray-600 dark:text-gray-300">
+              <pre className="mt-2 p-3 bg-ink-800 dark:bg-gray-800 rounded text-xs overflow-x-auto text-ink-300 dark:text-gray-300">
                 {error.stack}
               </pre>
             </details>

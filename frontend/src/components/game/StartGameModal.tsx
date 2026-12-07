@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import { useGame } from '@/hooks/useGame';
 import { useGameStore } from '@/stores/gameStore';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { Modal, Segmented, CheckChip, SwitchRow, SPINNER_ON_VOLT } from './stage';
+import { SparklesIcon, BookOpenIcon, PlayIcon } from '@heroicons/react/24/outline';
 import { GameConfig, StartGameForm } from '@/types/game';
 import { QuestionType } from '@/types/question';
 import { getTokens } from '@/utils/api';
@@ -19,7 +21,7 @@ interface StartGameModalProps {
 }
 
 interface CategoryOption {
-  id: number;
+  id: string;
   name: string;
   slug: string;
   questionCount?: number;
@@ -386,17 +388,8 @@ export function StartGameModal({ isOpen, onClose, roomId, playerCount }: StartGa
       console.log('🎮 Use AI:', gameConfig.useAI);
       console.log('🎮 Room ID:', roomId);
 
-      // Show game starting notification
-      toast.loading('🚀 Starting multiplayer quiz...', { 
-        id: 'game-starting',
-        duration: 0
-      });
-
       await startGame(gameConfig, roomId);
       
-      toast.success(gameConfig.useAI ? '🤖 AI Quiz Game Started!' : '📚 Library Quiz Game Started!', {
-        id: 'game-starting'
-      });
       onClose();
       
     } catch (error) {
@@ -410,7 +403,7 @@ export function StartGameModal({ isOpen, onClose, roomId, playerCount }: StartGa
     }
   };
 
-  const handleCategoryToggle = (categoryId: number) => {
+  const handleCategoryToggle = (categoryId: string) => {
     setFormData(prev => ({
       ...prev,
       categories: prev.categories.includes(categoryId)
@@ -451,441 +444,263 @@ export function StartGameModal({ isOpen, onClose, roomId, playerCount }: StartGa
     }));
   };
 
-  if (!isOpen) return null;
+  const handleSourceChange = (newUseAI: boolean) => {
+    if (newUseAI === useAI) return;
+    setUseAI(newUseAI);
+
+    if (!newUseAI && categories.length > 0 && formData.categories.length === 0) {
+      setFormData(prev => ({ ...prev, categories: categories.map(cat => cat.id) }));
+    }
+  };
+
+  const busy = isLoading || aiGenerating;
+  const submitDisabled =
+    busy ||
+    (useAI
+      ? !aiTopic || aiTopic.trim().length === 0
+      : formData.categories.length === 0 || formData.difficultyLevels.length === 0 || formData.questionTypes.length === 0);
+
+  const sectionTitle = (n: string, children: React.ReactNode) => (
+    <h3 className="mb-3 flex items-center gap-3">
+      <span className="num text-xs font-semibold text-volt-400">{n}</span>
+      <span className="font-display text-lg font-bold text-ink-50">{children}</span>
+    </h3>
+  );
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-6 py-4">
-          <div className="flex justify-between items-center">
-            <div>
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
-                Start Multiplayer Quiz
-              </h2>
-              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                Configure your quiz settings - {playerCount} players ready
-              </p>
-            </div>
-            <Button
-              onClick={onClose}
-              variant="outline"
-              size="sm"
-              disabled={isLoading}
-            >
-              Cancel
-            </Button>
-          </div>
+    <Modal
+      open={isOpen}
+      onClose={onClose}
+      locked={busy}
+      size="xl"
+      eyebrow="Host controls"
+      title="Set up the quiz"
+      subtitle={`${playerCount} players are ready to go`}
+      footer={
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
+          {gameError && (
+            <p role="alert" className="mr-auto text-sm text-error-400">
+              {gameError}
+            </p>
+          )}
+          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="start-game-form"
+            size="lg"
+            disabled={submitDisabled}
+            className="min-w-[14rem] font-display font-extrabold"
+            leftIcon={busy ? undefined : useAI ? <SparklesIcon className="h-5 w-5" /> : <PlayIcon className="h-5 w-5" />}
+          >
+            {aiGenerating ? (
+              <span className="flex items-center gap-2">
+                <LoadingSpinner size="sm" className={SPINNER_ON_VOLT} /> Writing questions…
+              </span>
+            ) : isLoading ? (
+              <span className="flex items-center gap-2">
+                <LoadingSpinner size="sm" className={SPINNER_ON_VOLT} /> Starting…
+              </span>
+            ) : useAI ? (
+              'Generate & start'
+            ) : (
+              'Start game'
+            )}
+          </Button>
         </div>
+      }
+    >
+      <form id="start-game-form" onSubmit={handleSubmit} className="space-y-9">
+        {/* Question source */}
+        <section>
+          {sectionTitle("01", 'Where do questions come from?')}
+          <Segmented
+            ariaLabel="Question source"
+            name="source"
+            value={useAI ? 'ai' : 'library'}
+            onChange={(v) => handleSourceChange(v === 'ai')}
+            disabled={busy}
+            options={[
+              { value: 'library', label: (<span className="inline-flex items-center gap-2"><BookOpenIcon className="h-4 w-4" /> Library</span>), hint: 'Curated question bank' },
+              { value: 'ai', label: (<span className="inline-flex items-center gap-2"><SparklesIcon className="h-4 w-4" /> AI</span>), hint: 'Fresh, on any topic' },
+            ]}
+          />
 
-        <form onSubmit={handleSubmit} className="p-6">
-          <div className="space-y-8">
-            {/* Question Source */}
-            <section>
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-                Question Source
-              </h3>
-              
-              <div className="space-y-4">
-                <div className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                  <div className="flex items-center space-x-3">
-                    <div className="flex flex-col">
-                      <span className="font-medium text-gray-900 dark:text-white">
-                        {useAI ? '🤖 AI Generated Questions' : '📚 Library Questions'}
-                      </span>
-                      <span className="text-sm text-gray-600 dark:text-gray-400">
-                        {useAI 
-                          ? 'Generate fresh questions on any topic using AI'
-                          : 'Use existing questions from our curated library'
-                        }
-                      </span>
-                    </div>
-                  </div>
-                  
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const newUseAI = !useAI;
-                      console.log('🔄 AI Toggle clicked - Current:', useAI, '-> New:', newUseAI);
-                      setUseAI(newUseAI);
-                      toast.success(
-                        newUseAI ? '🤖 Switched to AI Questions!' : '📚 Switched to Library Questions!',
-                        { duration: 2000 }
-                      );
-                      console.log('🔄 Toggle state after click should be:', newUseAI);
-                      
-                      if (!newUseAI && categories.length > 0 && formData.categories.length === 0) {
-                        console.log('🔄 Switching to Library mode - Auto-selecting categories');
-                        const allCategoryIds = categories.map(cat => cat.id);
-                        setFormData(prev => ({
-                          ...prev,
-                          categories: allCategoryIds
-                        }));
-                        console.log('🔄 Auto-selected categories for Library mode:', allCategoryIds);
-                      }
-                    }}
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 ${
-                      useAI 
-                        ? 'bg-indigo-600' 
-                        : 'bg-gray-300 dark:bg-gray-600'
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                        useAI ? 'translate-x-6' : 'translate-x-1'
-                      }`}
-                    />
-                  </button>
-                </div>
-                
-                {/* AI Topic Input */}
-                {useAI && (
-                  <div className="animate-in slide-in-from-top duration-200">
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      AI Topic (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={aiTopic}
-                      onChange={(e) => setAiTopic(e.target.value)}
-                      placeholder="e.g., Python Programming, World History, Science..."
-                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white"
-                      disabled={isLoading || aiGenerating}
-                    />
-                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                      Leave empty for mixed topics. Specific topics generate more focused questions.
-                    </p>
-                  </div>
-                )}
+          {useAI && (
+            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="overflow-hidden">
+              <label htmlFor="ai-topic" className="form-label mb-2 mt-5">
+                Topic
+              </label>
+              <input
+                id="ai-topic"
+                type="text"
+                value={aiTopic}
+                onChange={(e) => setAiTopic(e.target.value)}
+                placeholder="e.g. Python programming, Roman history, 90s hip-hop"
+                className="form-input"
+                disabled={busy}
+                autoFocus
+              />
+              <p className="mt-1.5 text-xs text-ink-500">Be specific. Narrow topics make sharper questions.</p>
+            </motion.div>
+          )}
+        </section>
+
+        {/* Basics */}
+        <section>
+          {sectionTitle("02", 'Pace')}
+          <div className="grid gap-6 md:grid-cols-[12rem_minmax(0,1fr)]">
+            <div>
+              <label htmlFor="total-questions" className="form-label mb-2">
+                Questions
+              </label>
+              <div className="flex items-center overflow-hidden rounded-xl bg-ink-950/70 ring-1 ring-white/[0.08]">
+                <button
+                  type="button"
+                  aria-label="Fewer questions"
+                  onClick={() => setFormData(prev => ({ ...prev, totalQuestions: Math.max(1, prev.totalQuestions - 1) }))}
+                  className="px-4 py-3 text-lg text-ink-300 transition-colors hover:bg-white/5 hover:text-ink-50"
+                >
+                  −
+                </button>
+                <input
+                  id="total-questions"
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={formData.totalQuestions}
+                  onChange={(e) => setFormData(prev => ({ ...prev, totalQuestions: parseInt(e.target.value) || 10 }))}
+                  className="num w-full min-w-0 appearance-none border-0 bg-transparent py-3 text-center text-xl font-bold text-ink-50 [appearance:textfield] focus:outline-none focus:ring-0 [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <button
+                  type="button"
+                  aria-label="More questions"
+                  onClick={() => setFormData(prev => ({ ...prev, totalQuestions: Math.min(50, prev.totalQuestions + 1) }))}
+                  className="px-4 py-3 text-lg text-ink-300 transition-colors hover:bg-white/5 hover:text-ink-50"
+                >
+                  +
+                </button>
               </div>
-            </section>
+              <p className="mt-1.5 text-xs text-ink-500">1 to 50</p>
+            </div>
 
-            {/* Basic Settings */}
-            <section>
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-                Basic Settings
-              </h3>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Number of Questions
-                  </label>
-                  <Input
-                    type="number"
-                    min="1"
-                    max="50"
-                    value={formData.totalQuestions}
-                    onChange={(e) => setFormData(prev => ({
-                      ...prev,
-                      totalQuestions: parseInt(e.target.value) || 10
-                    }))}
-                    placeholder="10"
+            <div>
+              <span className="form-label mb-2 block">Time per question</span>
+              <Segmented
+                ariaLabel="Time per question"
+                name="time"
+                columns={4}
+                value={formData.timePerQuestion}
+                onChange={(v) => setFormData(prev => ({ ...prev, timePerQuestion: v }))}
+                options={TIME_OPTIONS.map((o) => ({ value: o.value, label: o.value >= 60 ? `${o.value / 60}m`.replace('1.5m', '90s') : `${o.value}s` }))}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Categories */}
+        {!useAI && (
+          <section>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              {sectionTitle("03", 'Categories')}
+              {!loadingCategories && categories.length > 0 && (
+                <div className="-mt-3 flex gap-1">
+                  <Button type="button" variant="ghost" size="sm" onClick={handleSelectAllCategories} disabled={formData.categories.length === categories.length}>
+                    All
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={handleDeselectAllCategories} disabled={formData.categories.length === 0}>
+                    None
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {loadingCategories ? (
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="skeleton h-14 rounded-2xl" />
+                ))}
+              </div>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {categories.map(category => (
+                  <CheckChip
+                    key={category.id}
+                    checked={formData.categories.includes(category.id)}
+                    onChange={() => handleCategoryToggle(category.id)}
+                    title={category.name}
+                    sub={category.questionCount ? `${category.questionCount} questions` : undefined}
                   />
-                  <p className="text-xs text-gray-500 mt-1">
-                    Choose between 1-50 questions
-                  </p>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Time Per Question
-                  </label>
-                  <select
-                    value={formData.timePerQuestion}
-                    onChange={(e) => setFormData(prev => ({
-                      ...prev,
-                      timePerQuestion: parseInt(e.target.value)
-                    }))}
-                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
-                  >
-                    {TIME_OPTIONS.map(option => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                ))}
               </div>
-            </section>
-
-            {/* Categories - Only show for Library questions */}
-            {!useAI && (
-              <section>
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                    Categories
-                  </h3>
-                {!loadingCategories && categories.length > 0 && (
-                  <div className="flex space-x-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleSelectAllCategories}
-                      disabled={formData.categories.length === categories.length}
-                    >
-                      Select All
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleDeselectAllCategories}
-                      disabled={formData.categories.length === 0}
-                    >
-                      Deselect All
-                    </Button>
-                  </div>
-                )}
-              </div>
-              
-              {loadingCategories ? (
-                <div className="flex items-center justify-center py-8">
-                  <LoadingSpinner size="md" />
-                  <span className="ml-2 text-gray-600 dark:text-gray-400">
-                    Loading categories...
-                  </span>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {categories.map(category => (
-                    <label
-                      key={category.id}
-                      className={`flex items-center p-3 rounded-lg border-2 cursor-pointer transition-colors ${
-                        formData.categories.includes(category.id)
-                          ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                          : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500'
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={formData.categories.includes(category.id)}
-                        onChange={() => handleCategoryToggle(category.id)}
-                        className="sr-only"
-                      />
-                      <div className="flex-1">
-                        <div className="font-medium text-gray-900 dark:text-white">
-                          {category.name}
-                        </div>
-                        {category.questionCount && (
-                          <div className="text-sm text-gray-500 dark:text-gray-400">
-                            {category.questionCount} questions
-                          </div>
-                        )}
-                      </div>
-                      {formData.categories.includes(category.id) && (
-                        <div className="text-blue-500 ml-2">✓</div>
-                      )}
-                    </label>
-                  ))}
-                </div>
-              )}
-              
-              {formData.categories.length === 0 && !loadingCategories && (
-                <p className="text-red-500 text-sm mt-2">
-                  Please select at least one category
-                </p>
-              )}
-              </section>
             )}
 
-            {/* Difficulty Levels */}
-            <section>
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-                Difficulty Levels
-              </h3>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {DIFFICULTY_LEVELS.map(level => (
-                  <label
-                    key={level.value}
-                    className={`flex items-center p-3 rounded-lg border-2 cursor-pointer transition-colors ${
-                      formData.difficultyLevels.includes(level.value)
-                        ? 'border-green-500 bg-green-50 dark:bg-green-900/20'
-                        : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={formData.difficultyLevels.includes(level.value)}
-                      onChange={() => handleDifficultyToggle(level.value)}
-                      className="sr-only"
-                    />
-                    <div className="flex-1">
-                      <div className="font-medium text-gray-900 dark:text-white">
-                        {level.label}
-                      </div>
-                      <div className="text-sm text-gray-500 dark:text-gray-400">
-                        {level.description}
-                      </div>
-                    </div>
-                    {formData.difficultyLevels.includes(level.value) && (
-                      <div className="text-green-500 ml-2">✓</div>
-                    )}
-                  </label>
-                ))}
-              </div>
-            </section>
+            {formData.categories.length === 0 && !loadingCategories && (
+              <p role="alert" className="mt-2 text-sm text-error-400">
+                Pick at least one category.
+              </p>
+            )}
+          </section>
+        )}
 
-            {/* Question Types */}
-            <section>
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-                Question Types
-              </h3>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {QUESTION_TYPES.map(type => (
-                  <label
-                    key={type.value}
-                    className={`flex items-center p-3 rounded-lg border-2 cursor-pointer transition-colors ${
-                      formData.questionTypes.includes(type.value)
-                        ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                        : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={formData.questionTypes.includes(type.value)}
-                      onChange={() => handleQuestionTypeToggle(type.value)}
-                      className="sr-only"
-                    />
-                    <div className="flex-1">
-                      <div className="font-medium text-gray-900 dark:text-white">
-                        {type.label}
-                      </div>
-                      <div className="text-sm text-gray-500 dark:text-gray-400">
-                        {type.description}
-                      </div>
-                    </div>
-                    {formData.questionTypes.includes(type.value) && (
-                      <div className="text-purple-500 ml-2">✓</div>
-                    )}
-                  </label>
-                ))}
-              </div>
-            </section>
-
-            {/* Game Features */}
-            <section>
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-                Game Features
-              </h3>
-              
-              <div className="space-y-4">
-                <label className="flex items-center">
-                  <input
-                    type="checkbox"
-                    checked={formData.showExplanations}
-                    onChange={(e) => setFormData(prev => ({
-                      ...prev,
-                      showExplanations: e.target.checked
-                    }))}
-                    className="rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
-                  />
-                  <span className="ml-2 text-gray-700 dark:text-gray-300">
-                    Show explanations after each question
-                  </span>
-                </label>
-
-                <label className="flex items-center">
-                  <input
-                    type="checkbox"
-                    checked={formData.allowHints}
-                    onChange={(e) => setFormData(prev => ({
-                      ...prev,
-                      allowHints: e.target.checked
-                    }))}
-                    className="rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
-                  />
-                  <span className="ml-2 text-gray-700 dark:text-gray-300">
-                    Allow players to use hints
-                  </span>
-                </label>
-
-                <label className="flex items-center">
-                  <input
-                    type="checkbox"
-                    checked={formData.timeBonusEnabled}
-                    onChange={(e) => setFormData(prev => ({
-                      ...prev,
-                      timeBonusEnabled: e.target.checked
-                    }))}
-                    className="rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
-                  />
-                  <span className="ml-2 text-gray-700 dark:text-gray-300">
-                    Award bonus points for quick answers
-                  </span>
-                </label>
-
-                <label className="flex items-center">
-                  <input
-                    type="checkbox"
-                    checked={formData.streakBonusEnabled}
-                    onChange={(e) => setFormData(prev => ({
-                      ...prev,
-                      streakBonusEnabled: e.target.checked
-                    }))}
-                    className="rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
-                  />
-                  <span className="ml-2 text-gray-700 dark:text-gray-300">
-                    Award streak bonuses for consecutive correct answers
-                  </span>
-                </label>
-              </div>
-            </section>
+        {/* Difficulty */}
+        <section>
+          {sectionTitle(useAI ? '03' : '04', 'Difficulty')}
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {DIFFICULTY_LEVELS.map(level => (
+              <CheckChip
+                key={level.value}
+                checked={formData.difficultyLevels.includes(level.value)}
+                onChange={() => handleDifficultyToggle(level.value)}
+                title={level.label}
+                sub={level.description}
+              />
+            ))}
           </div>
+        </section>
 
-          {/* Error Display */}
-          {gameError && (
-            <div className="mt-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md">
-              <p className="text-red-700 dark:text-red-300 text-sm">{gameError}</p>
-            </div>
-          )}
-
-          {/* Actions */}
-          <div className="flex justify-end space-x-3 mt-8">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              disabled={isLoading || aiGenerating}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={
-                isLoading || 
-                aiGenerating || 
-                (useAI ? (
-                  !aiTopic || aiTopic.trim().length === 0
-                ) : (
-                  formData.categories.length === 0 ||
-                  formData.difficultyLevels.length === 0 ||
-                  formData.questionTypes.length === 0
-                ))
-              }
-              className="min-w-[160px] relative"
-            >
-              {aiGenerating ? (
-                <div className="flex items-center">
-                  <LoadingSpinner size="sm" />
-                  <span className="ml-2">Generating...</span>
-                </div>
-              ) : isLoading ? (
-                <div className="flex items-center">
-                  <LoadingSpinner size="sm" />
-                  <span className="ml-2">Starting...</span>
-                </div>
-              ) : (
-                <div className="flex items-center">
-                  {useAI ? '🤖 Generate & Start AI Game' : '📚 Start Library Game'}
-                </div>
-              )}
-            </Button>
+        {/* Question types */}
+        <section>
+          {sectionTitle(useAI ? '04' : '05', 'Question types')}
+          <div className="grid gap-2 sm:grid-cols-3">
+            {QUESTION_TYPES.map(type => (
+              <CheckChip
+                key={type.value}
+                checked={formData.questionTypes.includes(type.value)}
+                onChange={() => handleQuestionTypeToggle(type.value)}
+                title={type.label}
+                sub={type.description}
+              />
+            ))}
           </div>
-        </form>
-      </div>
-    </div>
+        </section>
+
+        {/* Game rules */}
+        <section>
+          {sectionTitle(useAI ? '05' : '06', 'House rules')}
+          <div className="divide-y divide-white/[0.05] rounded-2xl bg-ink-950/60 p-1 ring-1 ring-white/[0.06]">
+            <SwitchRow
+              label="Explain answers"
+              description="Show the explanation after each question"
+              checked={formData.showExplanations}
+              onChange={(v) => setFormData(prev => ({ ...prev, showExplanations: v }))}
+            />
+            <SwitchRow
+              label="Hints"
+              description="Let players ask for a hint"
+              checked={formData.allowHints}
+              onChange={(v) => setFormData(prev => ({ ...prev, allowHints: v }))}
+            />
+            <SwitchRow
+              label="Speed bonus"
+              description="Faster correct answers score more"
+              checked={formData.timeBonusEnabled}
+              onChange={(v) => setFormData(prev => ({ ...prev, timeBonusEnabled: v }))}
+            />
+          </div>
+        </section>
+      </form>
+    </Modal>
   );
 }

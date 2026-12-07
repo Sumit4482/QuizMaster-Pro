@@ -1,18 +1,15 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
-import { Progress } from '@/components/ui/Progress';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { motion } from 'framer-motion';
+import { CountUp } from '@/components/fx/CountUp';
+import { stagger } from '@/components/fx/Reveal';
 import { quizApi } from '@/utils/quizApi';
 import {
   UserStatisticsResponse,
   QuizSessionSummary,
   formatPercentage,
   formatTime,
-  getSessionStatusColor,
   getSessionStatusLabel,
   calculateScoreGrade,
   getAchievementIcon,
@@ -24,6 +21,38 @@ interface QuizDashboardProps {
   onViewSession?: (sessionId: string) => void;
 }
 
+const panel = 'rounded-3xl bg-ink-900 p-6 ring-1 ring-white/[0.07] sm:p-7';
+
+const statusTone = (status: string) =>
+  status === 'COMPLETED' ? 'bg-success-400/15 text-success-300' : status === 'ABANDONED' || status === 'EXPIRED' ? 'bg-error-500/15 text-error-300' : 'bg-volt-400/15 text-volt-300';
+
+const gradeTone = (g: string) =>
+  g === 'A' ? 'text-success-400' : g === 'B' ? 'text-volt-400' : g === 'C' ? 'text-warning-400' : g === 'D' ? 'text-flame' : 'text-error-400';
+
+function Chip({ className = '', children }: { className?: string; children: React.ReactNode }) {
+  return <span className={`inline-flex items-center rounded-md px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${className}`}>{children}</span>;
+}
+
+function Bar({ label, value, tone = 'volt' }: { label: string; value: number; tone?: 'volt' | 'mint' | 'amber' }) {
+  const bg = tone === 'mint' ? 'bg-success-400' : tone === 'amber' ? 'bg-warning-400' : 'bg-volt-400';
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between text-sm">
+        <span className="text-ink-300">{label}</span>
+        <span className="num font-semibold text-ink-50">{formatPercentage(value)}</span>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
+        <motion.div
+          className={`h-full rounded-full ${bg}`}
+          initial={{ width: 0 }}
+          animate={{ width: `${Math.min(Math.max(value, 0), 100)}%` }}
+          transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
+        />
+      </div>
+    </div>
+  );
+}
+
 export const QuizDashboard: React.FC<QuizDashboardProps> = ({
   onStartNewQuiz,
   onViewSession,
@@ -33,7 +62,7 @@ export const QuizDashboard: React.FC<QuizDashboardProps> = ({
   const [quizHistory, setQuizHistory] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'history' | 'achievements'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'history'>('overview');
 
   useEffect(() => {
     loadDashboardData();
@@ -43,8 +72,6 @@ export const QuizDashboard: React.FC<QuizDashboardProps> = ({
     try {
       setLoading(true);
       setError(null);
-      
-      console.log('🔄 Loading dashboard data...');
 
       const [statsResponse, sessionsResponse, historyResponse] = await Promise.all([
         quizApi.statistics.getUserStatistics(),
@@ -52,15 +79,9 @@ export const QuizDashboard: React.FC<QuizDashboardProps> = ({
         quizApi.results.getQuizHistory({ limit: 10 }),
       ]);
 
-      console.log('📊 Stats Response:', statsResponse);
-      console.log('📋 Sessions Response:', sessionsResponse);
-      console.log('📜 History Response:', historyResponse);
-
       setStatistics(statsResponse);
       setRecentSessions(sessionsResponse.sessions);
       setQuizHistory(historyResponse.results);
-      
-      console.log('✅ Dashboard data loaded successfully');
     } catch (err: any) {
       console.error('❌ Dashboard loading error:', err);
       setError(err.message || 'Failed to load dashboard data');
@@ -71,432 +92,213 @@ export const QuizDashboard: React.FC<QuizDashboardProps> = ({
 
   const renderOverview = () => {
     if (!statistics) return null;
+    const xpInLevel = statistics.experiencePoints % 1000;
 
     return (
-      <div className="space-y-6">
-        {/* Quick Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="p-6 text-center bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900 dark:to-indigo-900">
-            <div className="text-3xl font-bold text-blue-600 mb-2">
-              {statistics.totalQuizzesCompleted}
-            </div>
-            <div className="text-sm text-gray-600 dark:text-gray-300">
-              Quizzes Completed
-            </div>
-          </Card>
-
-          <Card className="p-6 text-center bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900 dark:to-emerald-900">
-            <div className="text-3xl font-bold text-green-600 mb-2">
-              {formatPercentage(statistics.overallAccuracy)}
-            </div>
-            <div className="text-sm text-gray-600 dark:text-gray-300">
-              Overall Accuracy
-            </div>
-          </Card>
-
-          <Card className="p-6 text-center bg-gradient-to-br from-yellow-50 to-orange-50 dark:from-yellow-900 dark:to-orange-900">
-            <div className="text-3xl font-bold text-yellow-600 mb-2">
-              {statistics.bestScore}
-            </div>
-            <div className="text-sm text-gray-600 dark:text-gray-300">
-              Best Score
-            </div>
-          </Card>
-
-          <Card className="p-6 text-center bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-900 dark:to-pink-900">
-            <div className="text-3xl font-bold text-purple-600 mb-2">
-              {statistics.currentStreak}
-            </div>
-            <div className="text-sm text-gray-600 dark:text-gray-300">
-              Current Streak
-            </div>
-          </Card>
+      <motion.div variants={stagger.container(0.07)} initial="hidden" animate="show" className="space-y-4">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {[
+            { label: 'Quizzes completed', node: <CountUp value={statistics.totalQuizzesCompleted} /> },
+            { label: 'Overall accuracy', node: <CountUp value={statistics.overallAccuracy} format={(n) => `${n.toFixed(1)}%`} /> },
+            { label: 'Best score', node: <CountUp value={statistics.bestScore} /> },
+            { label: 'Day streak', node: <CountUp value={statistics.currentStreak} /> },
+          ].map((t) => (
+            <motion.div key={t.label} variants={stagger.item} className="rounded-2xl bg-ink-900 p-5 ring-1 ring-white/[0.07]">
+              <p className="eyebrow">{t.label}</p>
+              <p className="num mt-3 font-display text-4xl font-extrabold leading-none tracking-tightest text-ink-50">{t.node}</p>
+            </motion.div>
+          ))}
         </div>
 
-        {/* Detailed Statistics */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Performance Overview */}
-          <Card className="p-6">
-            <h3 className="text-lg font-semibold mb-4">Performance Overview</h3>
-            <div className="space-y-4">
+        <div className="grid gap-4 lg:grid-cols-5">
+          <motion.div variants={stagger.item} className={`${panel} lg:col-span-3`}>
+            <p className="eyebrow">Performance</p>
+            <div className="mt-5 space-y-5">
+              <Bar label="Completion rate" value={statistics.completionRate} />
+              <Bar label="Accuracy" value={statistics.overallAccuracy} tone="mint" />
+            </div>
+            <div className="mt-7 grid grid-cols-2 gap-4 border-t border-white/[0.07] pt-6">
               <div>
-                <div className="flex justify-between items-center mb-2">
-                  <span className="text-sm font-medium">Completion Rate</span>
-                  <span className="text-sm font-bold">
-                    {formatPercentage(statistics.completionRate)}
-                  </span>
-                </div>
-                <Progress value={statistics.completionRate} />
+                <p className="num font-display text-3xl font-extrabold text-ink-50">{statistics.totalQuestionsAnswered}</p>
+                <p className="eyebrow mt-1">Questions answered</p>
               </div>
-
               <div>
-                <div className="flex justify-between items-center mb-2">
-                  <span className="text-sm font-medium">Accuracy Rate</span>
-                  <span className="text-sm font-bold">
-                    {formatPercentage(statistics.overallAccuracy)}
-                  </span>
-                </div>
-                <Progress value={statistics.overallAccuracy} variant="success" />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4 pt-4 border-t">
-                <div>
-                  <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                    {statistics.totalQuestionsAnswered}
-                  </div>
-                  <div className="text-sm text-gray-600 dark:text-gray-400">
-                    Questions Answered
-                  </div>
-                </div>
-                <div>
-                  <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                    {formatTime(statistics.totalTimeSpent)}
-                  </div>
-                  <div className="text-sm text-gray-600 dark:text-gray-400">
-                    Time Spent
-                  </div>
-                </div>
+                <p className="num font-display text-3xl font-extrabold text-ink-50">{formatTime(statistics.totalTimeSpent)}</p>
+                <p className="eyebrow mt-1">Time spent</p>
               </div>
             </div>
-          </Card>
+          </motion.div>
 
-          {/* Category Performance */}
-          <Card className="p-6">
-            <h3 className="text-lg font-semibold mb-4">Category Performance</h3>
-            <div className="space-y-4">
-              <div>
-                <h4 className="text-sm font-medium text-green-600 mb-2">
-                  🏆 Strongest Categories
-                </h4>
-                {statistics.strongestCategories.length > 0 ? (
-                  <div className="space-y-2">
-                    {statistics.strongestCategories.slice(0, 3).map((category, index) => (
-                      <div key={index} className="flex justify-between items-center">
-                        <span className="text-sm text-gray-700 dark:text-gray-300">
-                          {category.categoryName}
-                        </span>
-                        <Badge className="bg-green-100 text-green-800">
-                          {formatPercentage(category.accuracyRate)}
-                        </Badge>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-gray-500 dark:text-gray-400">
-                    Complete more quizzes to see your strongest categories
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <h4 className="text-sm font-medium text-yellow-600 mb-2">
-                  📈 Areas for Improvement
-                </h4>
-                {statistics.weakestCategories.length > 0 ? (
-                  <div className="space-y-2">
-                    {statistics.weakestCategories.slice(0, 3).map((category, index) => (
-                      <div key={index} className="flex justify-between items-center">
-                        <span className="text-sm text-gray-700 dark:text-gray-300">
-                          {category.categoryName}
-                        </span>
-                        <Badge className="bg-yellow-100 text-yellow-800">
-                          {formatPercentage(category.accuracyRate)}
-                        </Badge>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-gray-500 dark:text-gray-400">
-                    Keep practicing to identify areas for improvement
-                  </p>
-                )}
-              </div>
+          <motion.div variants={stagger.item} className={`${panel} relative overflow-hidden lg:col-span-2`}>
+            <div aria-hidden className="absolute -right-16 -top-16 h-48 w-48 rounded-full bg-volt-400/10 blur-3xl" />
+            <p className="eyebrow">Level</p>
+            <p className="num mt-3 font-display text-7xl font-extrabold leading-none tracking-tightest text-volt-400">{statistics.level}</p>
+            <div className="mt-6 h-2 overflow-hidden rounded-full bg-white/[0.07]">
+              <motion.div
+                className="h-full rounded-full bg-volt-400 shadow-[0_0_14px_rgba(214,255,58,0.6)]"
+                initial={{ width: 0 }}
+                animate={{ width: `${(xpInLevel / 1000) * 100}%` }}
+                transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
+              />
             </div>
-          </Card>
+            <p className="num mt-3 text-xs text-ink-400">{statistics.experiencePoints} XP · {1000 - xpInLevel} to level {statistics.level + 1}</p>
+          </motion.div>
         </div>
 
-        {/* Level and Achievements */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <Card className="p-6">
-            <h3 className="text-lg font-semibold mb-4">Level & Progress</h3>
-            <div className="text-center">
-              <div className="text-4xl font-bold text-blue-600 mb-2">
-                Level {statistics.level}
-              </div>
-              <div className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                {statistics.experiencePoints} XP
-              </div>
-              <div className="bg-gray-200 dark:bg-gray-700 rounded-full h-4 mb-2">
-                <div
-                  className="bg-blue-500 h-4 rounded-full transition-all duration-300"
-                  style={{
-                    width: `${((statistics.experiencePoints % 1000) / 1000) * 100}%`
-                  }}
-                />
-              </div>
-              <div className="text-xs text-gray-500 dark:text-gray-400">
-                {1000 - (statistics.experiencePoints % 1000)} XP to next level
-              </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <motion.div variants={stagger.item} className={panel}>
+            <p className="eyebrow !text-success-400">Strongest</p>
+            <div className="mt-5 space-y-5">
+              {statistics.strongestCategories.length > 0 ? (
+                statistics.strongestCategories.slice(0, 3).map((c) => <Bar key={c.categoryId} label={c.categoryName} value={c.accuracyRate} tone="mint" />)
+              ) : (
+                <p className="text-sm text-ink-400">Complete more quizzes to reveal your strongest topics.</p>
+              )}
             </div>
-          </Card>
-
-          <Card className="p-6">
-            <h3 className="text-lg font-semibold mb-4">Recent Activity</h3>
-            <div className="space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="text-sm text-gray-700 dark:text-gray-300">Last Quiz</span>
-                <span className="text-sm font-medium">
-                  {statistics.lastQuizDate 
-                    ? new Date(statistics.lastQuizDate).toLocaleDateString()
-                    : 'Never'
-                  }
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-sm text-gray-700 dark:text-gray-300">Daily Streak</span>
-                <Badge className="bg-orange-100 text-orange-800">
-                  {statistics.currentStreak} days
-                </Badge>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-sm text-gray-700 dark:text-gray-300">Best Streak</span>
-                <Badge className="bg-red-100 text-red-800">
-                  {statistics.longestDailyStreak} days
-                </Badge>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-sm text-gray-700 dark:text-gray-300">Perfect Quizzes</span>
-                <Badge className="bg-yellow-100 text-yellow-800">
-                  {statistics.perfectQuizzes}
-                </Badge>
-              </div>
+          </motion.div>
+          <motion.div variants={stagger.item} className={panel}>
+            <p className="eyebrow !text-warning-400">Needs work</p>
+            <div className="mt-5 space-y-5">
+              {statistics.weakestCategories.length > 0 ? (
+                statistics.weakestCategories.slice(0, 3).map((c) => <Bar key={c.categoryId} label={c.categoryName} value={c.accuracyRate} tone="amber" />)
+              ) : (
+                <p className="text-sm text-ink-400">Keep playing to find where to improve.</p>
+              )}
             </div>
-          </Card>
+          </motion.div>
         </div>
 
-        {/* Recent Sessions */}
         {recentSessions.length > 0 && (
-          <Card className="p-6">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-semibold">Recent Quiz Sessions</h3>
-              <Button variant="secondary" size="sm" onClick={() => setActiveTab('history')}>
-                View All
-              </Button>
+          <motion.div variants={stagger.item} className={panel}>
+            <div className="flex items-center justify-between">
+              <p className="eyebrow">Recent sessions</p>
+              <button type="button" onClick={() => setActiveTab('history')} className="btn-ghost !px-3 !py-1.5 text-[13px]">View all</button>
             </div>
-            <div className="space-y-3">
+            <ul className="mt-4 divide-y divide-white/[0.06]">
               {recentSessions.map((session) => (
-                <div
-                  key={session.id}
-                  className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
-                  onClick={() => onViewSession?.(session.id)}
-                >
-                  <div className="flex-1">
-                    <div className="flex items-center space-x-2 mb-1">
-                      <span className="font-medium text-gray-900 dark:text-white">
-                        {session.title || 'Untitled Quiz'}
-                      </span>
-                      <Badge className={getSessionStatusColor(session.status)}>
-                        {getSessionStatusLabel(session.status)}
-                      </Badge>
+                <li key={session.id}>
+                  <button
+                    type="button"
+                    onClick={() => onViewSession?.(session.id)}
+                    className="group -mx-3 flex w-[calc(100%+1.5rem)] items-center justify-between gap-4 rounded-xl px-3 py-3.5 text-left transition-colors hover:bg-white/[0.04]"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate font-semibold text-ink-50">{session.title || 'Untitled quiz'}</span>
+                        <Chip className={statusTone(session.status)}>{getSessionStatusLabel(session.status)}</Chip>
+                      </div>
+                      <p className="num mt-1 text-xs text-ink-400">
+                        {session.correctAnswers}/{session.totalQuestions} correct · {session.totalScore} pts · {formatPercentage(session.progressPercentage, 0)} done
+                      </p>
                     </div>
-                    <div className="text-sm text-gray-600 dark:text-gray-400">
-                      {session.correctAnswers}/{session.totalQuestions} correct • 
-                      {session.totalScore} points • 
-                      {formatPercentage(session.progressPercentage)} complete
-                    </div>
-                  </div>
-                  <div className="text-sm text-gray-500 dark:text-gray-400">
-                    {new Date(session.updatedAt).toLocaleDateString()}
-                  </div>
-                </div>
+                    <span className="num shrink-0 text-xs text-ink-500">{new Date(session.updatedAt).toLocaleDateString()}</span>
+                  </button>
+                </li>
               ))}
-            </div>
-          </Card>
+            </ul>
+          </motion.div>
         )}
-      </div>
+      </motion.div>
     );
   };
 
   const renderHistory = () => {
-    console.log('🔍 Rendering history with data:', quizHistory);
-    
     if (!quizHistory || quizHistory.length === 0) {
       return (
-        <Card className="p-8 text-center">
-          <div className="text-gray-400 text-6xl mb-4">📊</div>
-          <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
-            No Quiz History
-          </h3>
-          <p className="text-gray-600 dark:text-gray-400 mb-4">
-            Complete some quizzes to see your history and track your progress.
-          </p>
-          <div className="text-xs text-gray-500 mb-4">
-            Debug: quizHistory = {JSON.stringify(quizHistory)}
-          </div>
-          <Button onClick={onStartNewQuiz}>
-            Start Your First Quiz
-          </Button>
-        </Card>
+        <div className="rounded-3xl border border-dashed border-white/10 px-6 py-16 text-center">
+          <p className="display text-4xl text-ink-50">No history yet.</p>
+          <p className="mx-auto mt-3 max-w-sm text-ink-400">Finish a quiz and it shows up here with your grade and achievements.</p>
+          <button type="button" onClick={onStartNewQuiz} className="btn-primary mt-7">Start your first quiz</button>
+        </div>
       );
     }
 
     return (
-      <Card className="p-6">
-        <h3 className="text-lg font-semibold mb-4">Quiz History</h3>
-        <div className="space-y-4">
-          {quizHistory.map((result, index) => {
-            const grade = calculateScoreGrade(result.scorePercentage);
-            return (
-              <div
-                key={index}
-                className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
+      <motion.ul variants={stagger.container(0.05)} initial="hidden" animate="show" className="space-y-3">
+        {quizHistory.map((result, index) => {
+          const grade = calculateScoreGrade(result.scorePercentage);
+          return (
+            <motion.li key={result.sessionId ?? index} variants={stagger.item}>
+              <button
+                type="button"
                 onClick={() => onViewSession?.(result.sessionId)}
+                className="group flex w-full items-center gap-5 rounded-2xl bg-ink-900 p-5 text-left ring-1 ring-white/[0.07] transition-all hover:-translate-y-0.5 hover:ring-white/20"
               >
-                <div className="flex-1">
-                  <div className="flex items-center space-x-2 mb-2">
-                    <span className="font-medium text-gray-900 dark:text-white">
-                      {result.title || 'Untitled Quiz'}
-                    </span>
-                    <Badge className={`${grade.color.includes('green') ? 'bg-green-100 text-green-800' :
-                                     grade.color.includes('blue') ? 'bg-blue-100 text-blue-800' :
-                                     grade.color.includes('yellow') ? 'bg-yellow-100 text-yellow-800' :
-                                     grade.color.includes('orange') ? 'bg-orange-100 text-orange-800' :
-                                     'bg-red-100 text-red-800'}`}>
-                      Grade {grade.grade}
-                    </Badge>
-                  </div>
-                  <div className="text-sm text-gray-600 dark:text-gray-400">
-                    {result.correctAnswers}/{result.totalQuestions} correct • 
-                    {result.totalScore} points • 
-                    {formatPercentage(result.accuracyRate)} accuracy
-                  </div>
-                  {result.achievements.length > 0 && (
-                    <div className="flex space-x-1 mt-2">
-                      {result.achievements.slice(0, 3).map((achievement: any, i: number) => (
-                        <span key={i} className="text-lg" title={getAchievementName(achievement)}>
-                          {getAchievementIcon(achievement)}
-                        </span>
+                <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/[0.05] font-display text-3xl font-extrabold ${gradeTone(grade.grade)}`}>
+                  {grade.grade}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold text-ink-50">{result.title || 'Untitled quiz'}</p>
+                  <p className="num mt-1 text-xs text-ink-400">
+                    {result.correctAnswers}/{result.totalQuestions} correct · {result.totalScore} pts · {formatPercentage(result.accuracyRate)} accuracy
+                  </p>
+                  {result.achievements?.length > 0 && (
+                    <div className="mt-2 flex items-center gap-1">
+                      {result.achievements.slice(0, 3).map((a: any, i: number) => (
+                        <span key={i} className="text-base" title={getAchievementName(a)}>{getAchievementIcon(a)}</span>
                       ))}
-                      {result.achievements.length > 3 && (
-                        <span className="text-sm text-gray-500">+{result.achievements.length - 3} more</span>
-                      )}
+                      {result.achievements.length > 3 && <span className="text-xs text-ink-500">+{result.achievements.length - 3}</span>}
                     </div>
                   )}
                 </div>
                 <div className="text-right">
-                  <div className={`text-2xl font-bold ${grade.color}`}>
-                    {formatPercentage(result.scorePercentage)}
-                  </div>
-                  <div className="text-sm text-gray-500 dark:text-gray-400">
-                    {new Date(result.completedAt).toLocaleDateString()}
-                  </div>
+                  <p className={`num font-display text-3xl font-extrabold ${gradeTone(grade.grade)}`}>{Math.round(result.scorePercentage)}%</p>
+                  <p className="num text-xs text-ink-500">{new Date(result.completedAt).toLocaleDateString()}</p>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      </Card>
-    );
-  };
-
-  const renderAchievements = () => {
-    // This would show all achievements and progress
-    return (
-      <Card className="p-6">
-        <h3 className="text-lg font-semibold mb-4">Achievements</h3>
-        <div className="text-center text-gray-500 dark:text-gray-400">
-          <div className="text-4xl mb-4">🏆</div>
-          <p>Achievement system coming soon!</p>
-        </div>
-      </Card>
+              </button>
+            </motion.li>
+          );
+        })}
+      </motion.ul>
     );
   };
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center p-8">
-        <LoadingSpinner size="lg" />
-        <span className="ml-2">Loading dashboard...</span>
+      <div className="space-y-4" aria-busy="true">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-28 !rounded-2xl" />)}
+        </div>
+        <div className="skeleton h-56 !rounded-3xl" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center p-8">
-        <div className="text-red-600 text-lg mb-4">Error: {error}</div>
-        <Button onClick={loadDashboardData}>
-          Retry
-        </Button>
+      <div role="alert" className="rounded-3xl border border-error-500/30 bg-error-500/10 p-8 text-center">
+        <p className="font-semibold text-error-300">Couldn’t load your stats</p>
+        <p className="mt-1 text-sm text-ink-400">{error}</p>
+        <button type="button" onClick={loadDashboardData} className="btn-primary mt-5">Retry</button>
       </div>
     );
   }
 
   return (
-    <div className="max-w-6xl mx-auto p-6">
-      <div className="flex justify-between items-center mb-8">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
-            Quiz Dashboard
-          </h1>
-          <p className="text-gray-600 dark:text-gray-300">
-            Track your progress and improve your skills
-          </p>
+    <div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="relative inline-flex gap-1 rounded-xl bg-ink-900 p-1 ring-1 ring-white/[0.07]">
+          {(['overview', 'history'] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveTab(id)}
+              className={`relative z-10 rounded-lg px-4 py-1.5 text-sm font-semibold capitalize transition-colors ${activeTab === id ? 'text-ink-50' : 'text-ink-400 hover:text-ink-100'}`}
+            >
+              {activeTab === id && (
+                <motion.span layoutId="stats-tab" className="absolute inset-0 -z-10 rounded-lg bg-ink-700" transition={{ type: 'spring', stiffness: 500, damping: 36 }} />
+              )}
+              {id}
+            </button>
+          ))}
         </div>
         <div className="flex gap-2">
-          <Button variant="secondary" onClick={loadDashboardData} disabled={loading}>
-            {loading ? '🔄' : '🔄'} Refresh
-          </Button>
-          <Button onClick={onStartNewQuiz}>
-            Start New Quiz
-          </Button>
+          <button type="button" onClick={loadDashboardData} className="btn-ghost !px-3 !py-2 text-[13px]">Refresh</button>
+          <button type="button" onClick={onStartNewQuiz} className="btn-primary !py-2 text-[13px]">Start new quiz</button>
         </div>
       </div>
 
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md mb-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <svg className="h-5 w-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-              </svg>
-              <span className="text-sm font-medium">{error}</span>
-            </div>
-            <Button variant="secondary" size="sm" onClick={loadDashboardData}>
-              Try Again
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* Tab Navigation */}
-      <div className="flex space-x-1 mb-6">
-        {[
-          { id: 'overview', label: 'Overview', icon: '📊' },
-          { id: 'history', label: 'History', icon: '📝' },
-          { id: 'achievements', label: 'Achievements', icon: '🏆' },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id as any)}
-            className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-              activeTab === tab.id
-                ? 'bg-blue-600 text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'
-            }`}
-          >
-            <span className="mr-2">{tab.icon}</span>
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Tab Content */}
-      <div>
-        {activeTab === 'overview' && renderOverview()}
-        {activeTab === 'history' && renderHistory()}
-        {activeTab === 'achievements' && renderAchievements()}
-      </div>
+      {activeTab === 'overview' ? renderOverview() : renderHistory()}
     </div>
   );
 };

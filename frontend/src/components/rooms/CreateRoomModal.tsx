@@ -4,14 +4,10 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useRoom } from '@/contexts/SocketContext';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
+import { Modal, SwitchRow, SPINNER_ON_VOLT } from '@/components/game/stage';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import {
-  XMarkIcon,
-  UserGroupIcon,
-  LockClosedIcon,
-  CogIcon,
-} from '@heroicons/react/24/outline';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ChevronDownIcon } from '@heroicons/react/24/outline';
 
 interface CreateRoomModalProps {
   isOpen: boolean;
@@ -29,6 +25,29 @@ interface RoomSettings {
   shuffleQuestions: boolean;
   shuffleAnswers: boolean;
   requireApproval: boolean;
+}
+
+function Stepper({ id, value, min, max, onChange, label, disabled }: { id: string; value: number; min: number; max: number; onChange: (n: number) => void; label: string; disabled?: boolean }) {
+  return (
+    <div className="flex items-center overflow-hidden rounded-xl bg-ink-950/70 ring-1 ring-white/[0.08]">
+      <button type="button" aria-label={`Decrease ${label}`} disabled={disabled} onClick={() => onChange(Math.max(min, value - 1))} className="px-4 py-3 text-lg text-ink-300 transition-colors hover:bg-white/5 hover:text-ink-50 disabled:opacity-40">
+        −
+      </button>
+      <input
+        id={id}
+        type="number"
+        min={min}
+        max={max}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(parseInt(e.target.value) || min)}
+        className="num w-full min-w-0 border-0 bg-transparent py-3 text-center text-xl font-bold text-ink-50 [appearance:textfield] focus:outline-none focus:ring-0 [&::-webkit-inner-spin-button]:appearance-none"
+      />
+      <button type="button" aria-label={`Increase ${label}`} disabled={disabled} onClick={() => onChange(Math.min(max, value + 1))} className="px-4 py-3 text-lg text-ink-300 transition-colors hover:bg-white/5 hover:text-ink-50 disabled:opacity-40">
+        +
+      </button>
+    </div>
+  );
 }
 
 export function CreateRoomModal({ isOpen, onClose, onRoomCreated }: CreateRoomModalProps) {
@@ -211,228 +230,129 @@ export function CreateRoomModal({ isOpen, onClose, onRoomCreated }: CreateRoomMo
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="flex min-h-full items-center justify-center p-4">
-        {/* Backdrop */}
-        <div 
-          className="fixed inset-0 bg-black bg-opacity-25 transition-opacity"
-          onClick={handleClose}
-        />
-
-        {/* Modal */}
-        <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto">
-          {/* Header */}
-          <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
-              Create New Room
-            </h2>
-            <button
-              onClick={handleClose}
-              className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
-              disabled={isCreating}
-            >
-              <XMarkIcon className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="p-6 space-y-4">
-            {/* Room Name */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Room Name *
-              </label>
-              <Input
-                type="text"
-                value={formData.name}
-                onChange={(e) => handleInputChangeWithValidation('name', e.target.value)}
-                placeholder="Enter room name..."
-                maxLength={100}
-                required
-                disabled={isCreating}
-                className={error && error.includes('name') ? 'border-red-300 focus:border-red-500' : ''}
-              />
-            </div>
-
-            {/* Max Players */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Max Players
-              </label>
-              <div className="relative">
-                <UserGroupIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-                <Input
-                  type="number"
-                  value={formData.maxPlayers}
-                  onChange={(e) => handleInputChangeWithValidation('maxPlayers', parseInt(e.target.value) || 2)}
-                  min={2}
-                  max={50}
-                  className={`pl-10 ${error && error.includes('players') ? 'border-red-300 focus:border-red-500' : ''}`}
-                  disabled={isCreating}
-                />
-              </div>
-            </div>
-
-            {/* Private Room */}
-            <div className="flex items-center space-x-3">
-              <input
-                type="checkbox"
-                id="isPrivate"
-                checked={formData.isPrivate}
-                onChange={(e) => handleInputChange('isPrivate', e.target.checked)}
-                className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
-                disabled={isCreating}
-              />
-              <label htmlFor="isPrivate" className="flex items-center text-sm font-medium text-gray-700 dark:text-gray-300">
-                <LockClosedIcon className="w-4 h-4 mr-1" />
-                Private Room
-              </label>
-            </div>
-
-            {/* Password (if private) */}
-            {formData.isPrivate && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Password (optional)
-                </label>
-                <Input
-                  type="password"
-                  value={formData.password}
-                  onChange={(e) => handleInputChangeWithValidation('password', e.target.value)}
-                  placeholder="Enter password..."
-                  maxLength={100}
-                  disabled={isCreating}
-                  className={error && error.includes('Password') ? 'border-red-300 focus:border-red-500' : ''}
-                />
-              </div>
-            )}
-
-            {/* Advanced Settings Toggle */}
-            <button
-              type="button"
-              onClick={() => setShowAdvanced(!showAdvanced)}
-              className="flex items-center text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
-              disabled={isCreating}
-            >
-              <CogIcon className="w-4 h-4 mr-1" />
-              {showAdvanced ? 'Hide' : 'Show'} Advanced Settings
-            </button>
-
-            {/* Error Message */}
-            {error && (
-              <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md p-3">
-                <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-              </div>
-            )}
-
-            {/* Advanced Settings */}
-            {showAdvanced && (
-              <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4 space-y-3">
-                <h3 className="font-medium text-gray-900 dark:text-white">Game Settings</h3>
-                
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="flex items-center space-x-2">
-                    <input
-                      type="checkbox"
-                      id="allowSpectators"
-                      checked={settings.allowSpectators}
-                      onChange={(e) => handleSettingChange('allowSpectators', e.target.checked)}
-                      className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
-                      disabled={isCreating}
-                    />
-                    <label htmlFor="allowSpectators" className="text-sm text-gray-700 dark:text-gray-300">
-                      Allow Spectators
-                    </label>
-                  </div>
-
-                  <div className="flex items-center space-x-2">
-                    <input
-                      type="checkbox"
-                      id="allowReconnection"
-                      checked={settings.allowReconnection}
-                      onChange={(e) => handleSettingChange('allowReconnection', e.target.checked)}
-                      className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
-                      disabled={isCreating}
-                    />
-                    <label htmlFor="allowReconnection" className="text-sm text-gray-700 dark:text-gray-300">
-                      Allow Reconnection
-                    </label>
-                  </div>
-
-                  <div className="flex items-center space-x-2">
-                    <input
-                      type="checkbox"
-                      id="showCorrectAnswers"
-                      checked={settings.showCorrectAnswers}
-                      onChange={(e) => handleSettingChange('showCorrectAnswers', e.target.checked)}
-                      className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
-                      disabled={isCreating}
-                    />
-                    <label htmlFor="showCorrectAnswers" className="text-sm text-gray-700 dark:text-gray-300">
-                      Show Correct Answers
-                    </label>
-                  </div>
-
-                  <div className="flex items-center space-x-2">
-                    <input
-                      type="checkbox"
-                      id="shuffleQuestions"
-                      checked={settings.shuffleQuestions}
-                      onChange={(e) => handleSettingChange('shuffleQuestions', e.target.checked)}
-                      className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
-                      disabled={isCreating}
-                    />
-                    <label htmlFor="shuffleQuestions" className="text-sm text-gray-700 dark:text-gray-300">
-                      Shuffle Questions
-                    </label>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Question Time Limit (seconds)
-                  </label>
-                  <Input
-                    type="number"
-                    value={settings.questionTimeLimit}
-                    onChange={(e) => handleSettingChange('questionTimeLimit', parseInt(e.target.value) || 30)}
-                    min={10}
-                    max={300}
-                    disabled={isCreating}
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* Actions */}
-            <div className="flex space-x-3 pt-4">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={handleClose}
-                disabled={isCreating}
-                className="flex-1"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={isCreating || !formData.name.trim()}
-                className="flex-1"
-              >
-                {isCreating ? (
-                  <LoadingSpinner size="sm" />
-                ) : (
-                  'Create Room'
-                )}
-              </Button>
-            </div>
-          </form>
+    <Modal
+      open={isOpen}
+      onClose={handleClose}
+      locked={isCreating}
+      size="md"
+      eyebrow="New game"
+      title="Create a room"
+      subtitle="You'll get a code to share as soon as it's up."
+      footer={
+        <div className="flex gap-3">
+          <Button type="button" variant="ghost" onClick={handleClose} disabled={isCreating} className="flex-1">
+            Cancel
+          </Button>
+          <Button type="submit" form="create-room-form" size="lg" disabled={isCreating || !formData.name.trim()} className="flex-[2] font-display font-extrabold">
+            {isCreating ? <LoadingSpinner size="sm" className={SPINNER_ON_VOLT} /> : 'Create room'}
+          </Button>
         </div>
-      </div>
-    </div>
+      }
+    >
+      <form id="create-room-form" onSubmit={handleSubmit} className="space-y-6">
+        <div>
+          <label htmlFor="room-name" className="form-label mb-2">
+            Room name
+          </label>
+          <input
+            id="room-name"
+            type="text"
+            value={formData.name}
+            onChange={(e) => handleInputChangeWithValidation('name', e.target.value)}
+            placeholder="Friday night trivia"
+            maxLength={100}
+            required
+            autoFocus
+            disabled={isCreating}
+            aria-invalid={!!error && error.includes('name')}
+            className={`form-input !py-3.5 !text-base ${error && error.includes('name') ? '!border-error-500' : ''}`}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="max-players" className="form-label mb-2">
+            Max players
+          </label>
+          <Stepper disabled={isCreating} id="max-players" label="max players" value={formData.maxPlayers} min={2} max={50} onChange={(n) => handleInputChangeWithValidation('maxPlayers', n)} />
+        </div>
+
+        <div className="rounded-2xl bg-ink-950/60 p-1 ring-1 ring-white/[0.06]">
+          <SwitchRow
+            label="Private room"
+            description="Hidden from the public lobby. Join by code only."
+            checked={formData.isPrivate}
+            onChange={(v) => handleInputChange('isPrivate', v)}
+            disabled={isCreating}
+          />
+        </div>
+
+        <AnimatePresence initial={false}>
+          {formData.isPrivate && (
+            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+              <label htmlFor="room-password" className="form-label mb-2">
+                Password (optional)
+              </label>
+              <input
+                id="room-password"
+                type="password"
+                value={formData.password}
+                onChange={(e) => handleInputChangeWithValidation('password', e.target.value)}
+                placeholder="Leave blank for code-only access"
+                maxLength={100}
+                disabled={isCreating}
+                className="form-input"
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <button
+          type="button"
+          onClick={() => setShowAdvanced(!showAdvanced)}
+          disabled={isCreating}
+          aria-expanded={showAdvanced}
+          className="flex w-full items-center justify-between rounded-xl px-1 py-1 text-sm font-semibold text-ink-300 transition-colors hover:text-ink-50"
+        >
+          Game settings
+          <ChevronDownIcon className={`h-4 w-4 transition-transform duration-300 ${showAdvanced ? 'rotate-180' : ''}`} />
+        </button>
+
+        <AnimatePresence initial={false}>
+          {showAdvanced && (
+            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="-mt-3 overflow-hidden">
+              <div className="space-y-4">
+                <div className="divide-y divide-white/[0.05] rounded-2xl bg-ink-950/60 p-1 ring-1 ring-white/[0.06]">
+                  <SwitchRow label="Allow spectators" checked={settings.allowSpectators} onChange={(v) => handleSettingChange('allowSpectators', v)} disabled={isCreating} />
+                  <SwitchRow label="Allow reconnection" checked={settings.allowReconnection} onChange={(v) => handleSettingChange('allowReconnection', v)} disabled={isCreating} />
+                  <SwitchRow label="Show correct answers" checked={settings.showCorrectAnswers} onChange={(v) => handleSettingChange('showCorrectAnswers', v)} disabled={isCreating} />
+                  <SwitchRow label="Shuffle questions" checked={settings.shuffleQuestions} onChange={(v) => handleSettingChange('shuffleQuestions', v)} disabled={isCreating} />
+                </div>
+                <div>
+                  <label htmlFor="time-limit" className="form-label mb-2">
+                    Seconds per question
+                  </label>
+                  <Stepper disabled={isCreating} id="time-limit" label="time limit" value={settings.questionTimeLimit} min={10} max={300} onChange={(n) => handleSettingChange('questionTimeLimit', n)} />
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {error && (
+            <motion.p
+              role="alert"
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="rounded-xl bg-error-500/10 px-3.5 py-2.5 text-sm text-error-300 ring-1 ring-error-500/25"
+            >
+              {error}
+            </motion.p>
+          )}
+        </AnimatePresence>
+      </form>
+    </Modal>
   );
 }

@@ -45,7 +45,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         <div className="relative">
           {leftIcon && (
             <div className="absolute inset-y-0 left-0 flex items-center pl-3">
-              <span className="text-secondary-400">{leftIcon}</span>
+              <span className="text-ink-500 transition-colors peer-focus:text-volt-400">{leftIcon}</span>
             </div>
           )}
           
@@ -56,9 +56,9 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             className={clsx(
               'form-input',
               {
-                'pl-10': leftIcon,
-                'pr-10': rightIcon,
-                'border-error-500 focus:border-error-500 focus:ring-error-500': hasError,
+                'pl-11': leftIcon,
+                'pr-11': rightIcon,
+                'border-error-500 focus:border-error-500 focus:ring-error-500/15': hasError,
               },
               className
             )}
@@ -71,7 +71,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           
           {rightIcon && (
             <div className="absolute inset-y-0 right-0 flex items-center pr-3">
-              <span className="text-secondary-400">{rightIcon}</span>
+              <span className="text-ink-500">{rightIcon}</span>
             </div>
           )}
         </div>
@@ -83,7 +83,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         )}
         
         {helperText && !error && (
-          <p id={`${inputId}-helper`} className="mt-1 text-sm text-secondary-500">
+          <p id={`${inputId}-helper`} className="mt-1.5 text-xs text-ink-500">
             {helperText}
           </p>
         )}

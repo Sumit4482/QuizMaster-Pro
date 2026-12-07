@@ -132,7 +132,7 @@ export const questionApi = {
   },
 
   // Export questions
-  async export(categoryIds?: number[]): Promise<QuestionExportData> {
+  async export(categoryIds?: string[]): Promise<QuestionExportData> {
     const params = categoryIds?.length 
       ? '?' + categoryIds.map(id => `categoryIds=${id}`).join('&')
       : '';
@@ -141,7 +141,7 @@ export const questionApi = {
   },
 
   // Get statistics
-  async getStatistics(categoryIds?: number[]): Promise<QuestionStatistics> {
+  async getStatistics(categoryIds?: string[]): Promise<QuestionStatistics> {
     const params = categoryIds?.length 
       ? '?' + categoryIds.map(id => `categoryIds=${id}`).join('&')
       : '';
@@ -159,7 +159,7 @@ export const categoryApi = {
   },
 
   // Get category by ID
-  async getById(id: number, includeInactive = false): Promise<CategoryResponse> {
+  async getById(id: string, includeInactive = false): Promise<CategoryResponse> {
     const params = includeInactive ? '?includeInactive=true' : '';
     return apiCall<CategoryResponse>(`/api/categories/${id}${params}`);
   },
@@ -180,7 +180,7 @@ export const categoryApi = {
   },
 
   // Search categories
-  async search(search: string, parentId?: number): Promise<CategoryResponse[]> {
+  async search(search: string, parentId?: string): Promise<CategoryResponse[]> {
     const params = new URLSearchParams({ search });
     if (parentId !== undefined) {
       params.append('parentId', String(parentId));
@@ -198,7 +198,7 @@ export const categoryApi = {
   },
 
   // Update category
-  async update(id: number, data: UpdateCategoryRequest): Promise<CategoryResponse> {
+  async update(id: string, data: UpdateCategoryRequest): Promise<CategoryResponse> {
     return apiCall<CategoryResponse>(`/api/categories/${id}`, {
       method: 'PUT',
       body: JSON.stringify(data),
@@ -206,14 +206,14 @@ export const categoryApi = {
   },
 
   // Delete category
-  async delete(id: number): Promise<void> {
+  async delete(id: string): Promise<void> {
     return apiCall<void>(`/api/categories/${id}`, {
       method: 'DELETE',
     });
   },
 
   // Reorder categories
-  async reorder(categoryOrders: Array<{ id: number; sortOrder: number }>): Promise<void> {
+  async reorder(categoryOrders: Array<{ id: string; sortOrder: number }>): Promise<void> {
     return apiCall<void>('/api/categories/reorder', {
       method: 'POST',
       body: JSON.stringify({ categoryOrders }),

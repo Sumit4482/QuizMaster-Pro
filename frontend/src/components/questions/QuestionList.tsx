@@ -79,7 +79,7 @@ export function QuestionList({
     if (!showActions) return null;
 
     return (
-      <div className="flex items-center space-x-2">
+      <div className="flex flex-wrap items-center gap-2">
         {onQuestionView && (
           <Button
             variant="outline"
@@ -141,7 +141,7 @@ export function QuestionList({
                 onQuestionDelete(question.id);
               }
             }}
-            className="text-red-600 hover:text-red-700 border-red-300 hover:border-red-400"
+            className="text-error-400 hover:text-error-400 border-error-500/30 hover:border-error-500/30"
           >
             Delete
           </Button>
@@ -169,7 +169,7 @@ export function QuestionList({
         }}
       >
         <Card className={`transition-all duration-200 hover:shadow-lg ${
-          isSelected ? 'ring-2 ring-primary-500 bg-primary-50/50 dark:bg-primary-900/20' : ''
+          isSelected ? 'ring-2 ring-volt-400/40 bg-volt-400/10/50 dark:bg-primary-900/20' : ''
         }`}>
       
         <CardContent className="p-4">
@@ -182,18 +182,18 @@ export function QuestionList({
                   e.stopPropagation();
                   onQuestionSelect(question.id, e.target.checked);
                 }}
-                className="rounded border-secondary-300 text-primary-600 focus:ring-primary-500"
+                className="rounded border-secondary-300 text-volt-400 focus:ring-volt-400/40"
               />
             </div>
           )}
 
           {/* Question Header */}
-          <div className="flex items-start justify-between mb-3">
-            <div className="flex-1">
+          <div className="flex items-start justify-between gap-3 mb-3">
+            <div className="flex-1 min-w-0">
               <h3 className="font-semibold text-secondary-900 dark:text-white line-clamp-2 mb-2">
                 {question.questionText}
               </h3>
-              <div className="flex items-center space-x-2 text-sm text-secondary-600 dark:text-secondary-400">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-secondary-600 dark:text-secondary-400">
                 <span className={`px-2 py-1 rounded-full bg-${difficultyInfo.color}-100 text-${difficultyInfo.color}-800 dark:bg-${difficultyInfo.color}-900/30 dark:text-${difficultyInfo.color}-300`}>
                   {difficultyInfo.label}
                 </span>
@@ -204,14 +204,14 @@ export function QuestionList({
                 <span>{question.estimatedTime}s</span>
               </div>
             </div>
-            <div className="flex items-center space-x-2 ml-4">
+            <div className="flex shrink-0 items-center space-x-2">
               {!question.isPublished && (
-                <span className="px-2 py-1 text-xs rounded-full bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300">
+                <span className="px-2 py-1 text-xs rounded-full bg-warning-400/10 text-warning-400 dark:bg-yellow-900/30 dark:text-yellow-300">
                   Draft
                 </span>
               )}
               {question.isPublished && (
-                <span className="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">
+                <span className="px-2 py-1 text-xs rounded-full bg-success-400/10 text-success-400 dark:bg-green-900/30 dark:text-green-300">
                   Published
                 </span>
               )}
@@ -219,8 +219,8 @@ export function QuestionList({
           </div>
 
           {/* Question Meta */}
-          <div className="flex items-center justify-between text-sm text-secondary-500 mb-3">
-            <div className="flex items-center space-x-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-secondary-500 mb-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <span>📁 {question.categories.map(c => c.name).join(', ')}</span>
               {question.tags.length > 0 && (
                 <span>🏷️ {questionUtils.formatTags(question.tags.slice(0, 3))}</span>
@@ -256,7 +256,7 @@ export function QuestionList({
           )}
 
           {/* Actions */}
-          <div className="flex items-center justify-between mt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mt-4">
             <div className="flex items-center text-xs text-secondary-500">
               <span>By {question.createdBy.username}</span>
               <span className="mx-2">•</span>
@@ -285,7 +285,7 @@ export function QuestionList({
                     type="checkbox"
                     checked={selectedQuestions.includes(question.id)}
                     onChange={(e) => onQuestionSelect(question.id, e.target.checked)}
-                    className="mr-4 rounded border-secondary-300 text-primary-600 focus:ring-primary-500"
+                    className="mr-4 rounded border-secondary-300 text-volt-400 focus:ring-volt-400/40"
                   />
                 )}
                 <div className="flex-1 min-w-0">
@@ -302,7 +302,7 @@ export function QuestionList({
                     <span>{questionUtils.formatDifficulty(question.difficultyLevel).label}</span>
                     <span>{question.points} pts</span>
                     <span>{question.categories.map(c => c.name).join(', ')}</span>
-                    <span className={question.isPublished ? 'text-green-600' : 'text-yellow-600'}>
+                    <span className={question.isPublished ? 'text-success-400' : 'text-warning-400'}>
                       {question.isPublished ? 'Published' : 'Draft'}
                     </span>
                   </div>

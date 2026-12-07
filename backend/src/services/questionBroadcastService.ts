@@ -1,3 +1,4 @@
+import { isAnswerCorrect } from '../utils/answer';
 import { EventEmitter } from 'events';
 import { Server } from 'socket.io';
 import { logger } from '@/config/logger';
@@ -103,6 +104,9 @@ export class QuestionBroadcastService extends EventEmitter {
         correctAnswer: undefined, // Hidden from clients
         playerAnswers: new Map(), // Hidden from clients
         id: questionId,
+        // Points a correct answer is worth in this game (scoring uses the game's pointsPerQuestion)
+        points: gameState.quizConfig?.pointsPerQuestion ?? question.points,
+        totalPlayers: gameState.playerCount,
         startedAt: broadcastTime,
         endsAt: endTime
       } as GameQuestion,
@@ -324,7 +328,7 @@ export class QuestionBroadcastService extends EventEmitter {
     }
 
     // Process the answer
-    const isCorrect = this.validateAnswer(gameState.currentQuestion.correctAnswer, answer);
+    const isCorrect = this.validateAnswer(gameState.currentQuestion.correctAnswer, answer, gameState.currentQuestion.options);
     const playerAnswer: PlayerAnswer = {
       questionId,
       questionIndex: gameState.currentQuestion.questionIndex,
@@ -602,95 +606,8 @@ export class QuestionBroadcastService extends EventEmitter {
     logger.warn('Question delivery failed', { questionId, playerId, reason });
   }
 
-  /**
-   * Validate player answer - comprehensive validation matching quizSessionService
-   */
-  private validateAnswer(correctAnswer: any, userAnswer: any): boolean {
-    // Enhanced debugging for AI questions
-    logger.info('🔍 Answer validation debug', {
-      component: 'QuestionBroadcastService',
-      correctAnswer,
-      correctAnswerType: typeof correctAnswer,
-      correctAnswerStringified: JSON.stringify(correctAnswer),
-      userAnswer,
-      userAnswerType: typeof userAnswer,
-      userAnswerStringified: JSON.stringify(userAnswer)
-    });
-
-    // Handle different question types
-    if (Array.isArray(correctAnswer)) {
-      if (!Array.isArray(userAnswer)) {
-        logger.info('❌ Array type mismatch', { correctAnswer, userAnswer });
-        return false;
-      }
-      const result = JSON.stringify(userAnswer.sort()) === JSON.stringify(correctAnswer.sort());
-      logger.info('🔢 Array comparison result', { result, correctAnswer, userAnswer });
-      return result;
-    }
-
-    if (typeof correctAnswer === 'boolean') {
-      const result = Boolean(userAnswer) === correctAnswer;
-      logger.info('✅ Boolean comparison result', { result, correctAnswer, userAnswer });
-      return result;
-    }
-
-    if (typeof correctAnswer === 'string') {
-      const result = String(userAnswer).trim().toLowerCase() === String(correctAnswer).trim().toLowerCase();
-      logger.info('📝 String comparison result', { 
-        result, 
-        correctAnswer: String(correctAnswer).trim().toLowerCase(), 
-        userAnswer: String(userAnswer).trim().toLowerCase() 
-      });
-      return result;
-    }
-
-    // Handle case where correctAnswer might be a JSON string (from database)
-    // Try to parse it and compare the actual value
-    let actualCorrectAnswer = correctAnswer;
-    if (typeof correctAnswer === 'string' && correctAnswer.startsWith('"') && correctAnswer.endsWith('"')) {
-      try {
-        actualCorrectAnswer = JSON.parse(correctAnswer);
-        logger.info('🔧 Parsed JSON string correctAnswer', { 
-          original: correctAnswer, 
-          parsed: actualCorrectAnswer 
-        });
-      } catch (e) {
-        // If parsing fails, use the original value
-        actualCorrectAnswer = correctAnswer;
-        logger.info('⚠️ JSON parsing failed, using original', { correctAnswer });
-      }
-    }
-
-    // Re-run comparison with parsed value
-    if (typeof actualCorrectAnswer === 'string') {
-      const result = String(userAnswer).trim().toLowerCase() === String(actualCorrectAnswer).trim().toLowerCase();
-      logger.info('📝 Parsed string comparison result', { 
-        result, 
-        actualCorrectAnswer: String(actualCorrectAnswer).trim().toLowerCase(), 
-        userAnswer: String(userAnswer).trim().toLowerCase() 
-      });
-      return result;
-    }
-
-    if (typeof actualCorrectAnswer === 'boolean') {
-      const result = Boolean(userAnswer) === actualCorrectAnswer;
-      logger.info('✅ Parsed boolean comparison result', { result, actualCorrectAnswer, userAnswer });
-      return result;
-    }
-
-    if (Array.isArray(actualCorrectAnswer)) {
-      if (!Array.isArray(userAnswer)) {
-        logger.info('❌ Parsed array type mismatch', { actualCorrectAnswer, userAnswer });
-        return false;
-      }
-      const result = JSON.stringify(userAnswer.sort()) === JSON.stringify(actualCorrectAnswer.sort());
-      logger.info('🔢 Parsed array comparison result', { result, actualCorrectAnswer, userAnswer });
-      return result;
-    }
-
-    const result = JSON.stringify(userAnswer) === JSON.stringify(actualCorrectAnswer);
-    logger.info('🔄 Final JSON comparison result', { result, actualCorrectAnswer, userAnswer });
-    return result;
+  private validateAnswer(correctAnswer: any, userAnswer: any, options?: any): boolean {
+    return isAnswerCorrect(correctAnswer, userAnswer, options);
   }
 
   /**

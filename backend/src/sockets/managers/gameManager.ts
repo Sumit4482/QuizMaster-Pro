@@ -112,8 +112,14 @@ export class GameManager extends EventEmitter {
   public async startGame(roomId: string, hostUserId: string, config: Partial<GameQuizConfig>): Promise<GameState> {
     try {
       // Validate room exists and host has permission
-      if (this.roomToGameMap.has(roomId)) {
-        throw new GameError('GAME_ALREADY_ACTIVE', 'A game is already active in this room', undefined, hostUserId);
+      const existingGameId = this.roomToGameMap.get(roomId);
+      if (existingGameId) {
+        // A finished game lingers for a minute so late clients can fetch results; it must not block a rematch
+        if (this.games.get(existingGameId)?.endedAt) {
+          this.cleanupGame(existingGameId);
+        } else {
+          throw new GameError('GAME_ALREADY_ACTIVE', 'A game is already active in this room', undefined, hostUserId);
+        }
       }
 
       // Create game configuration with defaults
@@ -379,6 +385,8 @@ export class GameManager extends EventEmitter {
       questionData: {
         ...question,
         id: generatedQuestionId, // Use the same generated ID
+        points: game.quizConfig?.pointsPerQuestion ?? question.points,
+        totalPlayers: game.playerCount,
         correctAnswer: undefined, // Don't send correct answer
         explanation: undefined // Don't send explanation initially  
       },
@@ -512,14 +520,22 @@ export class GameManager extends EventEmitter {
       throw new GameError('NO_ACTIVE_QUESTION', 'No active question', gameId, userId);
     }
 
+    // Response time is measured by the server (client-reported values can be forged or skewed by refreshes)
+    const questionStartedAt = gameState.currentQuestion.startedAt
+      ? new Date(gameState.currentQuestion.startedAt).getTime()
+      : NaN;
+    const serverTimeTaken = Number.isFinite(questionStartedAt)
+      ? Math.max(0, Date.now() - questionStartedAt)
+      : Math.max(0, Number(payload.timeTaken) || 0);
+
     // Process answer through enhanced question broadcast service
     const answer = await this.questionBroadcast.processAnswerSubmission(
       gameId,
       payload.questionId,
       userId,
       payload.answer,
-      new Date(payload.submittedAt),
-      payload.timeTaken
+      new Date(),
+      serverTimeTaken
     );
 
     if (!answer) {
@@ -702,6 +718,7 @@ export class GameManager extends EventEmitter {
         averageTime: player.averageResponseTime,
         streak: player.currentStreak,
         questionsAnswered: player.questionsAnswered,
+        correctAnswers: player.correctAnswers,
         lastActivity: player.lastActivity
       }))
       .sort((a, b) => {
@@ -770,7 +787,8 @@ export class GameManager extends EventEmitter {
       totalDuration: game.endedAt.getTime() - game.startedAt!.getTime(),
       questionCount: game.questions.length,
       playerCount: game.playerCount,
-      finalLeaderboard: game.leaderboard,
+      // game.leaderboard is only the initial snapshot; live scores are kept by the scoring service
+      finalLeaderboard: this.realtimeScoring.calculateLeaderboard(gameId),
       gameStats: this.calculateGameStats(game),
       questionResults: this.calculateQuestionResults(game)
     };
@@ -914,7 +932,7 @@ export class GameManager extends EventEmitter {
             difficultyLevel: aiQ.difficulty || 2,
             estimatedTime: config.timePerQuestion,
             points: config.pointsPerQuestion,
-            categories: rawConfig.aiTopic ? [{ id: 0, name: rawConfig.aiTopic, slug: rawConfig.aiTopic.toLowerCase().replace(/\s+/g, '-') }] : [],
+            categories: rawConfig.aiTopic ? [{ id: 'ai-generated', name: rawConfig.aiTopic, slug: rawConfig.aiTopic.toLowerCase().replace(/\s+/g, '-') }] : [],
             // Game-specific fields
             questionIndex: index,
             timeLimit: config.timePerQuestion,
@@ -1103,7 +1121,7 @@ export class GameManager extends EventEmitter {
         difficultyLevel: 1,
         estimatedTime: config.timePerQuestion,
         points: config.pointsPerQuestion,
-        categories: [{ id: 999, name: 'System Fallback', slug: 'system-fallback' }],
+        categories: [{ id: 'system-fallback', name: 'System Fallback', slug: 'system-fallback' }],
         questionIndex: index,
         timeLimit: config.timePerQuestion * 1000,
         playerAnswers: new Map(),
@@ -1153,97 +1171,6 @@ export class GameManager extends EventEmitter {
       warnings: [],
       serverTime: now.getTime()
     };
-  }
-
-  /**
-   * Validate player answer - comprehensive validation matching quizSessionService
-   */
-  private validateAnswer(correctAnswer: any, userAnswer: any): boolean {
-    // Enhanced debugging for AI questions
-    logger.info('🔍 GameManager Answer validation debug', {
-      component: 'GameManager',
-      correctAnswer,
-      correctAnswerType: typeof correctAnswer,
-      correctAnswerStringified: JSON.stringify(correctAnswer),
-      userAnswer,
-      userAnswerType: typeof userAnswer,
-      userAnswerStringified: JSON.stringify(userAnswer)
-    });
-
-    // Handle different question types
-    if (Array.isArray(correctAnswer)) {
-      if (!Array.isArray(userAnswer)) {
-        logger.info('❌ GM Array type mismatch', { correctAnswer, userAnswer });
-        return false;
-      }
-      const result = JSON.stringify(userAnswer.sort()) === JSON.stringify(correctAnswer.sort());
-      logger.info('🔢 GM Array comparison result', { result, correctAnswer, userAnswer });
-      return result;
-    }
-
-    if (typeof correctAnswer === 'boolean') {
-      const result = Boolean(userAnswer) === correctAnswer;
-      logger.info('✅ GM Boolean comparison result', { result, correctAnswer, userAnswer });
-      return result;
-    }
-
-    if (typeof correctAnswer === 'string') {
-      const result = String(userAnswer).trim().toLowerCase() === String(correctAnswer).trim().toLowerCase();
-      logger.info('📝 GM String comparison result', { 
-        result, 
-        correctAnswer: String(correctAnswer).trim().toLowerCase(), 
-        userAnswer: String(userAnswer).trim().toLowerCase() 
-      });
-      return result;
-    }
-
-    // Handle case where correctAnswer might be a JSON string (from database)
-    // Try to parse it and compare the actual value
-    let actualCorrectAnswer = correctAnswer;
-    if (typeof correctAnswer === 'string' && correctAnswer.startsWith('"') && correctAnswer.endsWith('"')) {
-      try {
-        actualCorrectAnswer = JSON.parse(correctAnswer);
-        logger.info('🔧 GM Parsed JSON string correctAnswer', { 
-          original: correctAnswer, 
-          parsed: actualCorrectAnswer 
-        });
-      } catch (e) {
-        // If parsing fails, use the original value
-        actualCorrectAnswer = correctAnswer;
-        logger.info('⚠️ GM JSON parsing failed, using original', { correctAnswer });
-      }
-    }
-
-    // Re-run comparison with parsed value
-    if (typeof actualCorrectAnswer === 'string') {
-      const result = String(userAnswer).trim().toLowerCase() === String(actualCorrectAnswer).trim().toLowerCase();
-      logger.info('📝 GM Parsed string comparison result', { 
-        result, 
-        actualCorrectAnswer: String(actualCorrectAnswer).trim().toLowerCase(), 
-        userAnswer: String(userAnswer).trim().toLowerCase() 
-      });
-      return result;
-    }
-
-    if (typeof actualCorrectAnswer === 'boolean') {
-      const result = Boolean(userAnswer) === actualCorrectAnswer;
-      logger.info('✅ GM Parsed boolean comparison result', { result, actualCorrectAnswer, userAnswer });
-      return result;
-    }
-
-    if (Array.isArray(actualCorrectAnswer)) {
-      if (!Array.isArray(userAnswer)) {
-        logger.info('❌ GM Parsed array type mismatch', { actualCorrectAnswer, userAnswer });
-        return false;
-      }
-      const result = JSON.stringify(userAnswer.sort()) === JSON.stringify(actualCorrectAnswer.sort());
-      logger.info('🔢 GM Parsed array comparison result', { result, actualCorrectAnswer, userAnswer });
-      return result;
-    }
-
-    const result = JSON.stringify(userAnswer) === JSON.stringify(actualCorrectAnswer);
-    logger.info('🔄 GM Final JSON comparison result', { result, actualCorrectAnswer, userAnswer });
-    return result;
   }
 
   /**
@@ -1623,6 +1550,20 @@ export class GameManager extends EventEmitter {
   public getGameByRoomId(roomId: string): GameState | undefined {
     const gameId = this.roomToGameMap.get(roomId);
     return gameId ? this.games.get(gameId) : undefined;
+  }
+
+  /**
+   * Authoritative per-player view of the running question (used to restore a refreshed client).
+   * Answers/deadline live in the sync service's state, not in `this.games`.
+   */
+  public getQuestionStatusForPlayer(gameId: string, userId: string): { hasAnswered: boolean; timeRemainingMs: number } {
+    const state = this.gameStateSync.getGameState(gameId);
+    const question = state?.currentQuestion;
+    const endsAt = state?.questionEndsAt ?? question?.endsAt;
+    return {
+      hasAnswered: !!question?.playerAnswers?.has(userId),
+      timeRemainingMs: endsAt ? Math.max(0, new Date(endsAt).getTime() - Date.now()) : 0,
+    };
   }
 
   public getGameById(gameId: string): GameState | undefined {

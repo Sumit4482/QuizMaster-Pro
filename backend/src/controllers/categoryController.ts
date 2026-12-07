@@ -62,7 +62,7 @@ export class CategoryController {
       const authReq = req as AuthenticatedRequest;
       
       // Validate parameters
-      const { error: paramError, value: params } = commonValidation.numericIdParams.validate(req.params);
+      const { error: paramError, value: params } = commonValidation.uuidParams.validate(req.params);
       if (paramError) {
         sendErrorResponse(res, 400, 'VALIDATION_ERROR', paramError.details[0].message);
         return;
@@ -126,7 +126,7 @@ export class CategoryController {
       const authReq = req as AuthenticatedRequest;
       
       // Validate parameters
-      const { error: paramError, value: params } = commonValidation.numericIdParams.validate(req.params);
+      const { error: paramError, value: params } = commonValidation.uuidParams.validate(req.params);
       if (paramError) {
         sendErrorResponse(res, 400, 'VALIDATION_ERROR', paramError.details[0].message);
         return;
@@ -176,7 +176,7 @@ export class CategoryController {
       const authReq = req as AuthenticatedRequest;
       
       // Validate parameters
-      const { error: paramError, value: params } = commonValidation.numericIdParams.validate(req.params);
+      const { error: paramError, value: params } = commonValidation.uuidParams.validate(req.params);
       if (paramError) {
         sendErrorResponse(res, 400, 'VALIDATION_ERROR', paramError.details[0].message);
         return;
@@ -266,7 +266,7 @@ export class CategoryController {
   async searchCategories(req: Request, res: Response): Promise<void> {
     try {
       const search = req.query.search as string;
-      const parentId = req.query.parentId ? parseInt(req.query.parentId as string) : undefined;
+      const parentId = req.query.parentId ? String(req.query.parentId) : undefined;
 
       if (!search || typeof search !== 'string' || search.trim().length === 0) {
         sendErrorResponse(res, 400, 'VALIDATION_ERROR', 'Search query is required');

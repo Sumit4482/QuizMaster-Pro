@@ -14,13 +14,13 @@ export interface User {
 
 // Category types
 export interface Category {
-  id: number;
+  id: string;
   name: string;
   slug: string;
   description?: string;
   icon?: string;
   color?: string;
-  parentId?: number;
+  parentId?: string;
   sortOrder: number;
   isActive: boolean;
   createdAt: string;
@@ -103,7 +103,7 @@ export interface CreateQuestionRequest {
   points: number;
   tags: string[];
   metadata?: QuestionMetadata;
-  categoryIds: number[];
+  categoryIds: string[];
 }
 
 export interface UpdateQuestionRequest extends Partial<CreateQuestionRequest> {
@@ -113,7 +113,7 @@ export interface UpdateQuestionRequest extends Partial<CreateQuestionRequest> {
 // Question search and filtering
 export interface QuestionSearchParams {
   search?: string;
-  categoryIds?: number[];
+  categoryIds?: string[];
   questionType?: QuestionType;
   difficultyLevel?: DifficultyLevel[];
   tags?: string[];
@@ -143,7 +143,7 @@ export interface BulkQuestionOperation {
   operation: 'delete' | 'publish' | 'unpublish' | 'assignCategory' | 'addTags' | 'removeTags';
   questionIds: string[];
   data?: {
-    categoryIds?: number[];
+    categoryIds?: string[];
     tags?: string[];
   };
 }
@@ -180,7 +180,7 @@ export interface QuestionImportData {
     description?: string;
     icon?: string;
     color?: string;
-    parentId?: number;
+    parentId?: string;
     sortOrder?: number;
   }>;
 }
@@ -229,7 +229,7 @@ export interface CreateCategoryRequest {
   description?: string;
   icon?: string;
   color?: string;
-  parentId?: number;
+  parentId?: string;
   sortOrder?: number;
 }
 
@@ -253,7 +253,7 @@ export interface QuestionFormData {
   estimatedTime: number;
   points: number;
   tags: string[];
-  categoryIds: number[];
+  categoryIds: string[];
   metadata?: QuestionMetadata;
 }
 
@@ -263,7 +263,7 @@ export interface CategoryFormData {
   description?: string;
   icon?: string;
   color?: string;
-  parentId?: number;
+  parentId?: string;
   sortOrder: number;
 }
 
@@ -281,9 +281,9 @@ export interface QuestionListItem {
 export interface CategoryListItem {
   category: CategoryResponse;
   selected?: boolean;
-  onSelect?: (categoryId: number, selected: boolean) => void;
+  onSelect?: (categoryId: string, selected: boolean) => void;
   onEdit?: (category: CategoryResponse) => void;
-  onDelete?: (categoryId: number) => void;
+  onDelete?: (categoryId: string) => void;
 }
 
 // Filter and sort options

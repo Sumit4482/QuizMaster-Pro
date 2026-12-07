@@ -1,18 +1,20 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useGameStore } from '@/stores/gameStore';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { Backdrop } from '@/components/fx';
 
 interface GameStartingScreenProps {
   roomId: string;
 }
 
 export function GameStartingScreen({ roomId }: GameStartingScreenProps) {
-  const [countdown, setCountdown] = useState(5); // Increased to allow for AI loading
+  const [countdown, setCountdown] = useState(5); // Extra headroom so AI games can load
   const [isReady, setIsReady] = useState(false);
   const [loadingPhase, setLoadingPhase] = useState<'preparing' | 'ai_generating' | 'starting' | 'ready'>('preparing');
   const { currentGame, gameStatus } = useGameStore();
+  const reduce = useReducedMotion();
 
   // Detect if this is an AI game
   const isAIGame = currentGame?.config?.useAI || false;
@@ -21,23 +23,17 @@ export function GameStartingScreen({ roomId }: GameStartingScreenProps) {
   // Loading phase management for better UX
   useEffect(() => {
     let phaseTimer: NodeJS.Timeout | undefined;
-    
+
     if (countdown > 0) {
-      // Initial phase based on game type
       if (isAIGame && loadingPhase === 'preparing') {
         setLoadingPhase('ai_generating');
-        // AI games get extra loading time
-        phaseTimer = setTimeout(() => {
-          setLoadingPhase('starting');
-        }, 2000);
+        phaseTimer = setTimeout(() => setLoadingPhase('starting'), 2000);
       } else if (!isAIGame && loadingPhase === 'preparing') {
         setLoadingPhase('starting');
       }
-      
-      const timer = setTimeout(() => {
-        setCountdown(prev => prev - 1);
-      }, 1000); // Standard countdown speed
-      
+
+      const timer = setTimeout(() => setCountdown((prev) => prev - 1), 1000);
+
       return () => {
         clearTimeout(timer);
         if (phaseTimer) clearTimeout(phaseTimer);
@@ -46,8 +42,7 @@ export function GameStartingScreen({ roomId }: GameStartingScreenProps) {
       setLoadingPhase('ready');
       setIsReady(true);
     }
-    
-    // Return undefined explicitly for the case where countdown <= 0
+
     return undefined;
   }, [countdown, isAIGame, loadingPhase]);
 
@@ -60,146 +55,106 @@ export function GameStartingScreen({ roomId }: GameStartingScreenProps) {
     }
   }, [gameStatus]);
 
-  // Get loading message based on phase and game type
-  const getLoadingMessage = () => {
-    switch (loadingPhase) {
-      case 'preparing':
-        return 'Preparing quiz...';
-      case 'ai_generating':
-        return isAIGame && aiTopic 
-          ? `🤖 AI generating questions for "${aiTopic}"...`
-          : '🤖 AI generating questions...';
-      case 'starting':
-        return countdown > 0 ? `Starting in ${countdown}...` : 'Starting now...';
-      case 'ready':
-        return 'Ready! Loading first question...';
-      default:
-        return 'Preparing quiz...';
-    }
-  };
+  const showNumber = countdown > 0 && loadingPhase === 'starting';
+  const showAI = loadingPhase === 'ai_generating';
+  const showGo = isReady || loadingPhase === 'ready';
 
-  // Get loading icon/animation based on phase
-  const getLoadingContent = () => {
-    if (loadingPhase === 'ai_generating') {
-      return (
-        <div className="mb-6">
-          <div className="relative">
-            <div className="text-6xl mb-4 animate-pulse">🤖</div>
-            <LoadingSpinner size="lg" />
-            <div className="absolute -top-2 -right-2">
-              <div className="animate-ping">✨</div>
-            </div>
-          </div>
-        </div>
-      );
-    } else if (countdown > 0 && loadingPhase === 'starting') {
-      return (
-        <div className="relative inline-block mb-6">
-          <div className="text-8xl font-bold text-blue-500 animate-pulse">
-            {countdown}
-          </div>
-          <div className="absolute inset-0 bg-blue-500 rounded-full opacity-20 animate-ping"></div>
-        </div>
-      );
-    } else if (isReady || loadingPhase === 'ready') {
-      return (
-        <div className="mb-6">
-          <div className="text-6xl font-bold text-green-500 mb-4">
-            ✓
-          </div>
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-        </div>
-      );
-    } else {
-      return (
-        <div className="mb-6">
-          <LoadingSpinner size="lg" />
-        </div>
-      );
-    }
-  };
+  const caption = showAI
+    ? aiTopic
+      ? `Writing questions about “${aiTopic}”`
+      : 'Writing your questions'
+    : showGo
+      ? 'Loading first question'
+      : 'Get ready';
 
   return (
-    <div className="max-w-4xl mx-auto p-6">
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-8 text-center">
-        {/* Header */}
-        <div className="mb-8">
-          <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
-            🎮 Get Ready!
-          </h2>
-          <p className="text-lg text-gray-600 dark:text-gray-400">
-            {isAIGame ? '🤖 AI-Powered Quiz Starting' : '📚 Library Quiz Starting'}
-          </p>
-          {isAIGame && aiTopic && (
-            <p className="text-sm text-blue-600 dark:text-blue-400 mt-2">
-              Topic: {aiTopic}
-            </p>
+    <div className="relative isolate flex min-h-[calc(100vh-8rem)] flex-col items-center justify-center overflow-hidden px-4 py-10 text-center">
+      <Backdrop intense />
+
+      {/* Radial pulse rings */}
+      {!reduce && (
+        <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -z-0 h-[22rem] w-[22rem] -translate-x-1/2 -translate-y-[60%]">
+          {[0, 1, 2, 3].map((i) => (
+            <motion.span
+              key={`${countdown}-${i}`}
+              className="absolute inset-0 rounded-full border border-volt-400/40"
+              initial={{ scale: 0.35, opacity: 0.7 }}
+              animate={{ scale: 2.4, opacity: 0 }}
+              transition={{ duration: 1.8, delay: i * 0.28, ease: 'easeOut' }}
+            />
+          ))}
+        </div>
+      )}
+
+      <p className="eyebrow relative z-10 mb-3 text-volt-400">{isAIGame ? 'AI quiz' : 'Library quiz'}</p>
+
+      <div className="relative z-10 flex h-56 items-center justify-center sm:h-72" aria-live="assertive" aria-atomic>
+        <AnimatePresence mode="wait">
+          {showAI && (
+            <motion.div key="ai" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.1 }} className="w-72 space-y-3">
+              <div className="skeleton h-4 w-full" />
+              <div className="skeleton h-4 w-5/6" />
+              <div className="skeleton h-4 w-2/3" />
+              <div className="mt-5 grid grid-cols-2 gap-2">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="skeleton h-10" style={{ animationDelay: `${i * 0.15}s` }} />
+                ))}
+              </div>
+            </motion.div>
           )}
-        </div>
 
-        {/* Loading Content */}
-        <div className="mb-8">
-          {getLoadingContent()}
-          <p className="text-xl text-gray-700 dark:text-gray-300 font-semibold">
-            {getLoadingMessage()}
-          </p>
-          
-          {/* Progress indicator for AI generation */}
-          {loadingPhase === 'ai_generating' && (
-            <div className="mt-4 max-w-xs mx-auto">
-              <div className="bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                <div className="bg-blue-500 h-2 rounded-full animate-pulse" style={{ width: '60%' }}></div>
-              </div>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
-                Please wait while AI creates your questions...
-              </p>
-            </div>
+          {showNumber && (
+            <motion.span
+              key={countdown}
+              initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 2.2, filter: 'blur(18px)' }}
+              animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.55, filter: 'blur(14px)' }}
+              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+              className="display gradient-text select-none text-[11rem] leading-none sm:text-[16rem]"
+            >
+              {countdown}
+            </motion.span>
           )}
-        </div>
 
-        {/* Game Info */}
-        {currentGame && (
-          <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-6 mb-6">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-              {isAIGame ? '🤖 AI Quiz Information' : '📚 Quiz Information'}
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-              <div className="text-center">
-                <div className="text-2xl font-bold text-blue-500">
-                  {currentGame.totalQuestions}
-                </div>
-                <div className="text-gray-600 dark:text-gray-400">Questions</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-green-500">
-                  {currentGame.playerCount}
-                </div>
-                <div className="text-gray-600 dark:text-gray-400">Players</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-purple-500">
-                  {currentGame.currentQuestionIndex + 1}
-                </div>
-                <div className="text-gray-600 dark:text-gray-400">Next Question</div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Tips */}
-        <div className="text-left bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4">
-          <h4 className="font-semibold text-blue-900 dark:text-blue-200 mb-2">
-            💡 Quick Tips:
-          </h4>
-          <ul className="text-sm text-blue-800 dark:text-blue-300 space-y-1">
-            <li>• Read questions carefully before answering</li>
-            <li>• Faster correct answers earn bonus points</li>
-            <li>• Watch out for consecutive correct answer streaks</li>
-            {isAIGame && <li>• 🤖 AI-generated questions may be more creative!</li>}
-            <li>• Stay focused and have fun!</li>
-          </ul>
-        </div>
+          {!showAI && !showNumber && showGo && (
+            <motion.span
+              key="go"
+              initial={{ opacity: 0, scale: 0.4, rotate: -8 }}
+              animate={{ opacity: 1, scale: 1, rotate: 0 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 14 }}
+              className="display select-none text-[8rem] text-volt-400 sm:text-[12rem]"
+            >
+              GO
+            </motion.span>
+          )}
+        </AnimatePresence>
       </div>
+
+      <p className="relative z-10 mt-2 font-display text-xl font-bold text-ink-100 sm:text-2xl">{caption}</p>
+
+      {currentGame && (
+        <motion.dl
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+          className="relative z-10 mt-10 grid grid-cols-3 divide-x divide-white/10 rounded-2xl bg-ink-900/70 ring-1 ring-white/[0.07] backdrop-blur"
+        >
+          {[
+            { k: 'Questions', v: currentGame.totalQuestions },
+            { k: 'Players', v: currentGame.playerCount },
+            { k: 'First up', v: `#${currentGame.currentQuestionIndex + 1}` },
+          ].map((s) => (
+            <div key={s.k} className="px-6 py-4 sm:px-10">
+              <dd className="num text-3xl font-bold text-ink-50">{s.v}</dd>
+              <dt className="eyebrow mt-1">{s.k}</dt>
+            </div>
+          ))}
+        </motion.dl>
+      )}
+
+      <p className="relative z-10 mt-8 max-w-sm text-sm text-ink-500">
+        Only correct answers score. Faster correct answers earn bonus points.
+      </p>
     </div>
   );
 }
